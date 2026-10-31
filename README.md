@@ -174,7 +174,7 @@ Người bị bỏ quên chỉ được kiểm tra ở **chế độ đỗ xe**.
 ### Bật/tắt cảm biến
 
 Trên trang web hoặc app iPhone có công tắc **Cảm biến khí độc** và **Radar phát hiện người**.
-Cảm biến đang tắt sẽ không gây báo động. Trạng thái được lưu lại kể cả khi mất điện.
+Cảm biến đang tắt sẽ không gây báo động. Tắt chỉ có hiệu lực tới lần bật nguồn sau: khởi động lại luôn bật cả hai.
 API: `POST /api/sensor?name=gas|radar&on=0|1`.
 
 ### App iPhone (thư mục `ios/XeAnToan`)
@@ -248,7 +248,8 @@ esp32-car-safety/
 ├── platformio.ini
 ├── README.md
 └── CarSafety/
-    ├── CarSafety.ino   ← chương trình chính, logic báo động
+    ├── CarSafety.ino   ← chương trình chính: đọc phần cứng, gọi engine, xuất còi đèn
+    ├── engine.h/.cpp   ← logic báo động thuần, không phụ thuộc Arduino, test ở firmware_tests/
     ├── config.h        ← chân kết nối, ngưỡng, WiFi
     ├── mq9.h/.cpp      ← đọc và tính ppm cho MQ9
     ├── ld2420.h/.cpp   ← đọc radar LD2420 qua UART và chân OT2
