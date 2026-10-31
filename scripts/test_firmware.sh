@@ -20,5 +20,13 @@ done
 echo "Test logic: $ran chương trình đạt"
 [ "${1:-}" = "--logic" ] && exit 0
 PIO=${PIO:-$HOME/.platformio/penv/bin/pio}
-"$PIO" run 2>&1 | grep -E '^(RAM|Flash):|error|Error|SUCCESS|FAILED' 
+"$PIO" run -e esp32dev -e web 2>&1 | grep -E '^(RAM|Flash):|error|Error|SUCCESS|FAILED'
 test "${PIPESTATUS[0]}" -eq 0
+# Tên WiFi là chuỗi chỉ web.cpp dùng: bản mặc định không được chứa nó, bản web phải có
+SSID=$(sed -n 's/^#define WIFI_AP_SSID *"\(.*\)".*/\1/p' CarSafety/config.h)
+if grep -q "$SSID" .pio/build/esp32dev/firmware.bin; then
+  echo "HONG: bản mặc định vẫn có WiFi"
+  exit 1
+fi
+grep -q "$SSID" .pio/build/web/firmware.bin || { echo "HONG: bản web không có WiFi"; exit 1; }
+echo "WiFi: bản mặc định tắt, bản web bật"

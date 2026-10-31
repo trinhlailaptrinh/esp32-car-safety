@@ -1,5 +1,6 @@
 // Trang web giám sát: kết nối WiFi "XeAnToan-ESP32" rồi mở http://192.168.4.1
-#include "config.h"
+// Chỉ có trong bản dựng bật cờ: pio run -e web. Bản mặc định không phát WiFi.
+#include "config.h"   // ENABLE_WEB: #ifndef trong config.h nhận -DENABLE_WEB=1, không có thì là 0
 #if ENABLE_WEB
 #include <WiFi.h>
 #include <WebServer.h>

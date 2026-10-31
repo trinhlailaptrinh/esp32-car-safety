@@ -15,8 +15,7 @@ static void putU32(uint8_t* p, uint32_t v) {
   putU16(p + 2, (uint16_t)(v >> 16));
 }
 
-// Số thực sang u16, làm tròn. NaN và số âm thành 0, vô cực và số quá lớn thành 65535.
-static uint16_t saturateU16(float v) {
+uint16_t saturateU16(float v) {
   if (!(v > 0.0f)) return 0;
   if (v >= 65535.0f) return 65535;
   return (uint16_t)(v + 0.5f);

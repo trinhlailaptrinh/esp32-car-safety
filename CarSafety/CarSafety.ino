@@ -3,7 +3,8 @@
  *  DỰ ÁN STEM: HỆ THỐNG AN TOÀN TRÊN XE
  *   - Phát hiện khí độc (CO, LPG, CH4) bằng cảm biến MQ9
  *   - Phát hiện người (trẻ em) bị bỏ quên trên xe bằng radar LD2420 24GHz
- *   - Báo động bằng còi + đèn LED + trang web trên điện thoại
+ *   - Báo động bằng còi + đèn LED + app iPhone qua Bluetooth
+ *     (trang web cũ chỉ có trong bản dựng ENABLE_WEB, mặc định tắt)
  *  Phần cứng: ESP32 DevKit V1. Cấu hình chân & ngưỡng: xem config.h
  * =====================================================================
  *
@@ -19,10 +20,21 @@
 #include "ld2420.h"
 #include "buzzer.h"
 #include "web.h"
+#include "ble.h"
+#include "ble_logic.h"
 #include <Preferences.h>
+#include <esp_random.h>
+#include <esp_timer.h>
 
 Engine sys = {};
 static Preferences settings;
+static EventLog eventLog = {};
+static EventTracker eventTracker;
+static NotifySchedule notifySchedule = {};
+static uint16_t bootId = 0;
+static bool logDirty = true;
+
+static uint32_t uptimeSec() { return (uint32_t)(esp_timer_get_time() / 1000000); }   // không quay vòng như millis()
 
 // ------------------------------------------------------------------
 bool isSilenced() { return engineIsSilenced(sys, millis()); }
@@ -30,12 +42,13 @@ bool isSilenced() { return engineIsSilenced(sys, millis()); }
 // Tiếng bíp khi đổi chế độ đỗ xe nằm ở loop(), chung cho cả lúc engine tự đổi
 void actionSetParked(bool parked) { engineSetParked(sys, parked, millis()); }
 
-static void logPress(PressResult r) {
+static void logPress(PressResult r, AckSource source) {
+  if (eventLogAcknowledged(eventLog, r, source, sys.alarm, uptimeSec())) logDirty = true;
   if (r == PRESS_CONFIRMED) Serial.println("[SYS] Da xac nhan kiem tra xe");
   if (r == PRESS_SILENCED) Serial.printf("[SYS] Tat tieng coi %d giay\n", SILENCE_SEC);
 }
 
-void actionAcknowledge() { logPress(engineAcknowledge(sys, millis())); }
+void actionAcknowledge() { logPress(engineAcknowledge(sys, millis()), ACK_APP); }
 
 bool actionCalibrate() {
   if (!mq9WarmedUp()) {
@@ -81,8 +94,46 @@ void actionSetAutoPark(bool on) {
   Serial.printf("[SYS] Tu do xe: %s\n", on ? "BAT" : "TAT");
 }
 
+// Lệnh Bluetooth đi qua đúng các action* mà nút và trang web dùng, rồi vào cùng hàm của engine
+static const CommandHandlers BLE_COMMANDS = {
+  actionSetParked,
+  actionAcknowledge,
+  actionSetSensor,
+  [] { actionCalibrate(); },
+  actionSetPlace,
+  actionSetAutoPark,
+  [] { engineStartOutputTest(sys, millis()); },
+};
+
+static void publishBle(uint32_t now) {
+  if (notifyDue(notifySchedule, sys.alarm, now)) {
+    const GasReading& g = mq9Get();
+    const RadarState& r = radarGet();
+    const StatusReadings readings = {g.valid, g.co, max(g.lpg, g.ch4), r.present, r.distanceCm,
+                                     g.ratio, g.voltage, mq9WarmupRemainingSec(), uptimeSec()};
+    uint8_t frame[STATUS_FRAME_SIZE];
+    protocolEncodeStatus(bleBuildStatus(sys, readings, notifySchedule.seq, now), frame);
+    bleSetStatus(frame);
+  }
+  if (logDirty) {
+    logDirty = false;
+    uint8_t data[EVENT_LOG_FRAME_MAX];
+    bleSetLog(data, protocolEncodeLog(eventLog, bootId, data, sizeof(data)));
+  }
+}
+
 // ------------------------------------------------------------------
 static void updateOutputs() {
+  digitalWrite(PIN_LED_BLE, sys.connected);
+
+  if (engineOutputTesting(sys, millis())) {
+    buzzerPattern(OUTPUT_TEST_MS, 0);
+    digitalWrite(PIN_LED_GREEN, HIGH);
+    digitalWrite(PIN_LED_YELLOW, HIGH);
+    digitalWrite(PIN_LED_RED, HIGH);
+    return;
+  }
+
   // Còi
   if (isSilenced()) {
     buzzerPattern(0, 0);
@@ -128,7 +179,7 @@ static void handleButton() {
       longDone = false;
     } else if (!longDone) {          // vừa nhả, là nhấn ngắn
       PressResult r = engineShortPress(sys, now, !USE_ACC_INPUT);   // với ACC, chế độ do chìa khóa quyết định
-      logPress(r);
+      logPress(r, ACK_BUTTON);
       if (r == PRESS_SILENCED || r == PRESS_NONE) buzzerChirp(1);
     }
   }
@@ -176,6 +227,7 @@ void setup() {
   pinMode(PIN_LED_GREEN, OUTPUT);
   pinMode(PIN_LED_YELLOW, OUTPUT);
   pinMode(PIN_LED_RED, OUTPUT);
+  pinMode(PIN_LED_BLE, OUTPUT);
   pinMode(PIN_BUTTON, INPUT_PULLUP);
 #if USE_ACC_INPUT
   pinMode(PIN_ACC, INPUT_PULLUP);
@@ -191,6 +243,10 @@ void setup() {
   mq9Begin();
   radarBegin();
   webBegin();
+  if (!bleBegin(BLE_COMMANDS)) Serial.println("[BLE] Khong khoi dong duoc Bluetooth");
+  bootId = (uint16_t)esp_random();   // sau bleBegin: có sóng radio thì mới là số ngẫu nhiên thật
+  eventTrackerInit(eventTracker, sys);
+  eventLogPush(eventLog, {uptimeSec(), (uint8_t)EVENT_POWER_ON, 0, 0});
 
   buzzerChirp(1);
   Serial.printf("[MQ9] R0 da luu = %.2f kOhm (0 = chua hieu chuan)\n", mq9GetR0());
@@ -206,17 +262,24 @@ void loop() {
 
   mq9Update();
   Mq9CalResult calResult = mq9TakeCalResult();
-  if (calResult != MQ9_CAL_RUNNING) buzzerChirp(calResult == MQ9_CAL_OK ? 3 : 4);
+  if (calResult != MQ9_CAL_RUNNING) {
+    buzzerChirp(calResult == MQ9_CAL_OK ? 3 : 4);
+    eventLogCalibrated(eventLog, calResult == MQ9_CAL_OK, mq9GetR0(), uptimeSec());
+    logDirty = true;
+  }
   radarUpdate();
   handleButton();
 #if USE_ACC_INPUT
   handleAcc();
 #endif
+  bleProcessCommands();
+  bleSyncLink(sys, bleConnected(), now);
 
   const GasReading& g = mq9Get();
   EngineInput in = {now, g.valid, g.co, max(g.lpg, g.ch4), g.doTriggered, radarGet().present,
                     g.voltage, mq9WarmedUp(), radarGet().everActive, mq9Calibrating(), mq9UserCalibrated()};
   engineTick(sys, in);
+  if (eventTrack(eventTracker, sys, g.co, uptimeSec(), eventLog)) logDirty = true;
 
   if (sys.alarm != prevAlarm) {
     Serial.printf("[SYS] Bao dong: %s -> %s\n", alarmName(prevAlarm), alarmName(sys.alarm));
@@ -231,6 +294,7 @@ void loop() {
   updateOutputs();
   buzzerUpdate();
   webLoop();
+  publishBle(now);
 
   if (now - lastPrint >= 1000) { lastPrint = now; printStatus(); }
   delay(5);

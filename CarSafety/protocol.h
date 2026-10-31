@@ -49,6 +49,9 @@ struct StatusFrame {
 
 void protocolEncodeStatus(const StatusFrame& s, uint8_t out[STATUS_FRAME_SIZE]);
 
+// Số thực sang u16, làm tròn. NaN và số âm thành 0, vô cực và số quá lớn thành 65535.
+uint16_t saturateU16(float v);
+
 enum CommandCode {
   CMD_SET_PARKED = 1,
   CMD_ACKNOWLEDGE = 2,

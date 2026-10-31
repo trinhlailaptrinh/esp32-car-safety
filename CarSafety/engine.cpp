@@ -155,6 +155,8 @@ void engineTick(Engine& e, const EngineInput& in) {
   if (e.connected && e.autoParked && e.alarm == ALARM_NONE) leavePark(e);
 
   if (e.alarm == ALARM_NONE || (int32_t)(e.silencedUntilMs - now) <= 0) e.silencedAlarm = ALARM_NONE;
+  // Xoá cờ khi hết hạn để millis() quay vòng không làm lượt thử cũ sống lại
+  if (e.outputTestActive && (int32_t)(e.outputTestUntilMs - now) <= 0) e.outputTestActive = false;
 }
 
 void engineOnConnected(Engine& e) {
@@ -227,6 +229,17 @@ PressResult engineShortPress(Engine& e, uint32_t nowMs, bool allowParkToggle) {
   const bool on = !e.parked;
   if (!engineSetParked(e, on, nowMs)) return PRESS_NONE;
   return on ? PRESS_PARK_ON : PRESS_PARK_OFF;
+}
+
+bool engineStartOutputTest(Engine& e, uint32_t nowMs) {
+  if (e.alarm != ALARM_NONE) return false;
+  e.outputTestActive = true;
+  e.outputTestUntilMs = nowMs + OUTPUT_TEST_MS;
+  return true;
+}
+
+bool engineOutputTesting(const Engine& e, uint32_t nowMs) {
+  return e.outputTestActive && e.alarm == ALARM_NONE && (int32_t)(e.outputTestUntilMs - nowMs) > 0;
 }
 
 bool engineIsSilenced(const Engine& e, uint32_t nowMs) {
