@@ -39,6 +39,11 @@ targets:
       path: App/Resources/Info.plist
       properties:
         UIBackgroundModes: [bluetooth-central]
+    # Thiếu entitlement này thì thông báo time-sensitive bị hạ xuống mức thường, không xuyên qua Tập trung
+    entitlements:
+      path: App/Resources/App.entitlements
+      properties:
+        com.apple.developer.usernotifications.time-sensitive: true
   AppTests:
     type: bundle.unit-test
     platform: iOS

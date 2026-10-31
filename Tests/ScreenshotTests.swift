@@ -22,7 +22,7 @@ final class ScreenshotTests: XCTestCase {
             window.rootViewController = UIHostingController(rootView: view)
         }
 
-        show(ContentView().environment(CarMonitor()))
+        show(ContentView().environment(VehicleMonitor()))
         try await capture("1_home")
     }
 

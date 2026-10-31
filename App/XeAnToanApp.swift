@@ -4,7 +4,7 @@ import UserNotifications
 @main
 struct XeAnToanApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var monitor = CarMonitor()
+    @State private var monitor = VehicleMonitor()
 
     var body: some Scene {
         WindowGroup {
@@ -22,9 +22,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    // Hiện thông báo cả khi đang mở app
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async
+    // Hiện thông báo cả khi đang mở app, trừ báo động: màn báo động và còi trong app đã lo
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        AlertNotification.showsBanner(id: notification.request.identifier) ? [.banner, .sound, .list] : [.list]
     }
 }

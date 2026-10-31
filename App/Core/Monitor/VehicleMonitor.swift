@@ -2,10 +2,32 @@ import Foundation
 import Observation
 import UIKit
 
-/// Nghe trạng thái thiết bị qua `DeviceLink` và phát cảnh báo khi có nguy hiểm.
+/// Phần nối với hệ thống của `VehicleMonitor`, thay được trong test.
+struct MonitorServices {
+    var notifications: any NotificationScheduling
+    var sound: any AlarmSounding
+    var keepScreenOn: @MainActor (Bool) -> Void
+    var installSounds: @MainActor () -> Void
+
+    static func live() -> MonitorServices {
+        MonitorServices(
+            notifications: SystemNotifications(),
+            sound: AlertPlayer(),
+            keepScreenOn: { UIApplication.shared.isIdleTimerDisabled = $0 },
+            installSounds: {
+                Task.detached(priority: .utility) {
+                    guard let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
+                    else { return }
+                    try? SirenSound.installIfNeeded(library: library)
+                }
+            })
+    }
+}
+
+/// Trung tâm giám sát: nghe `DeviceLink`, giữ trạng thái cho màn hình, chuyển sự kiện cho báo động và nhắc rời xe.
 @MainActor
 @Observable
-final class CarMonitor {
+final class VehicleMonitor {
     private(set) var status: DeviceStatus?
     private(set) var connection: LinkConnection
     private(set) var lastUpdate: Date?
@@ -17,48 +39,55 @@ final class CarMonitor {
     private(set) var isSimulated: Bool
 
     /// Có báo động chưa tắt tiếng: màn báo động phải chiếm màn hình.
-    var showsAlarmScreen: Bool { status.map { $0.alarm != .none && !$0.silenced } ?? false }
+    var showsAlarmScreen: Bool { alerts.showsAlarmScreen }
+    var linkLostNotice: String? { alerts.linkLostNotice }
 
     var voiceEnabled: Bool {
-        didSet { UserDefaults.standard.set(voiceEnabled, forKey: "voice"); alerts.voiceEnabled = voiceEnabled }
+        didSet {
+            UserDefaults.standard.set(voiceEnabled, forKey: "voice")
+            services.sound.voiceEnabled = voiceEnabled
+        }
     }
 
     private var link: any DeviceLink
-    private let askNotificationPermission: @MainActor () -> Void
-    private let alerts = AlertPlayer()
+    private let services: MonitorServices
+    private let alerts: AlertCoordinator
+    private let reminder: LeftVehicleReminder
     private var statusTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
     private var started = false
-    private var lastAlarm: AlarmType = .none
-    private var notifiedOffline = false
 
-    init(link: any DeviceLink = DeviceLinkFactory.make(),
-         askNotificationPermission: @escaping @MainActor () -> Void = AlertPlayer.requestNotificationPermission) {
+    init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live()) {
         self.link = link
-        self.askNotificationPermission = askNotificationPermission
+        self.services = services
+        alerts = AlertCoordinator(sound: services.sound, notifications: services.notifications)
+        reminder = LeftVehicleReminder(notifications: services.notifications)
         connection = link.connection
         isSimulated = link.isSimulated
         scenario = (link as? SimulatedLink)?.scenario
         voiceEnabled = UserDefaults.standard.object(forKey: "voice") as? Bool ?? true
-        alerts.voiceEnabled = voiceEnabled
+        services.sound.voiceEnabled = voiceEnabled
     }
 
     func start() {
         guard !started else { return }
         started = true
         // Mô phỏng không cần thông báo nền, và hộp hỏi quyền sẽ che màn hình khi chạy `-mockDevice`
-        if !link.isSimulated { askNotificationPermission() }
+        if !link.isSimulated { services.notifications.requestPermission() }
+        services.installSounds()
         // Để màn hình luôn sáng khi điện thoại đặt trên giá đỡ trong xe
-        UIApplication.shared.isIdleTimerDisabled = true
+        services.keepScreenOn(true)
         listen()
     }
 
+    /// Ngắt theo ý người dùng: không tính là rời xe.
     func stop() {
         started = false
+        reminder.userDisconnected()
         statusTask?.cancel()
         connectionTask?.cancel()
         link.stop()
-        UIApplication.shared.isIdleTimerDisabled = false
+        services.keepScreenOn(false)
     }
 
     /// Người dùng chọn xem thử bằng bản Mô phỏng.
@@ -70,7 +99,7 @@ final class CarMonitor {
     func runScenario(_ scenario: SimulatedScenario) {
         guard let simulated = link as? SimulatedLink else { return }
         self.scenario = scenario
-        resetAlerts()
+        alerts.reset()
         status = nil
         simulated.run(scenario)
     }
@@ -81,7 +110,7 @@ final class CarMonitor {
         isSimulated = new.isSimulated
         scenario = (new as? SimulatedLink)?.scenario
         status = nil
-        resetAlerts()
+        alerts.reset()
         start()
     }
 
@@ -99,45 +128,23 @@ final class CarMonitor {
 
     private func apply(_ new: LinkConnection) {
         connection = new
-        switch new {
-        case .connecting:
-            break
-        case .connected:
-            notifiedOffline = false
-        case .disconnected:
-            // Mất kết nối giữa chừng: không biết tình trạng trong xe nên phải báo tài xế
-            if !notifiedOffline && status != nil {
-                notifiedOffline = true
-                alerts.notifyDisconnected()
-            }
-            resetAlerts()
-        case .needsFirmwareUpdate:
-            // Không đọc được mạch này: bỏ số cũ thay vì để người dùng tin vào nó
-            status = nil
-            resetAlerts()
-        }
+        if new == .needsFirmwareUpdate { status = nil }
+        // Hai luồng giao riêng nên khung cuối có thể chưa tới `status`: hỏi thẳng link
+        reminder.connectionChanged(to: new, lastStatus: link.latestStatus ?? status)
+        alerts.connectionChanged(to: new)
     }
 
     private func apply(_ s: DeviceStatus) {
         status = s
         lastUpdate = .now
-        if s.alarm > lastAlarm && !s.silenced {
-            alerts.notify(s.alarm)
-        }
-        lastAlarm = s.alarm
-        alerts.update(alarm: s.alarm, silenced: s.silenced)
-    }
-
-    private func resetAlerts() {
-        alerts.stopAll()
-        lastAlarm = .none
+        alerts.update(s)
     }
 
     // MARK: - Lệnh điều khiển
 
     /// Tắt tiếng còi (khí độc) hoặc xác nhận đã kiểm tra xe (người bị bỏ quên).
     func acknowledge() {
-        alerts.stopAll()
+        alerts.acknowledge()
         send(.acknowledge)
     }
 
