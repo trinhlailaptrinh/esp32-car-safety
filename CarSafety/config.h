@@ -37,6 +37,15 @@
 #define MQ9_SAMPLES          32     // số mẫu ADC lấy trung bình mỗi lần đọc
 #define MQ9_MEDIAN_N          5     // lấy trung vị 5 lần đọc gần nhất (1 giây) để bỏ gai nhiễu
 #define MQ9_FILTER_ALPHA   0.1f     // hệ số lọc trượt: nhỏ hơn = mượt hơn nhưng chậm hơn
+#define MQ9_PPM_MAX     100000.0f   // trần số ppm ước lượng
+#define MQ9_FAULT_LOW_V    0.05f    // điện áp dưới mức này = cảm biến hỏng hoặc đứt dây
+#define MQ9_FAULT_HIGH_V    4.6f    // điện áp từ mức này trở lên = cảm biến hỏng
+#define MQ9_FAULT_SEC        10     // điện áp nằm trong vùng hỏng liên tục bấy nhiêu giây mới báo lỗi
+#define MQ9_R0_MIN_KOHM     0.1f    // R0 hợp lệ khi hiệu chuẩn
+#define MQ9_R0_MAX_KOHM  1000.0f
+#define MQ9_CAL_SAMPLES      20     // hiệu chuẩn: số lần đo Rs
+#define MQ9_CAL_INTERVAL_MS 100     // hiệu chuẩn: khoảng cách giữa hai lần đo (tổng cộng 2 giây)
+#define MQ9_AUTO_CAL_RETRY_MS 30000UL  // tự hiệu chuẩn lỗi thì chờ bấy nhiêu ms mới thử lại
 
 // Đường cong datasheet: ppm = A * (Rs/R0)^B
 #define CO_A    599.65f
@@ -59,6 +68,10 @@
 #define PERSON_CONFIRM_SEC   5   // phải thấy người liên tục bấy nhiêu giây mới báo động
 #define RADAR_TIMEOUT_MS  3000   // không có dữ liệu UART quá thời gian này = coi như mất tín hiệu UART
 #define AUTO_PARK_SEC       60   // đã từng nối iPhone, mất kết nối liên tục bấy nhiêu giây thì tự vào chế độ đỗ xe
+#define RADAR_SILENT_SEC    30   // radar chưa từng có tín hiệu bấy nhiêu giây sau khi bật nguồn = báo lỗi
+#define RADAR_LINE_MAX      32   // bộ đệm dòng văn bản của radar (byte, gồm ký tự kết thúc)
+#define RADAR_FRAME_MAX     64   // bộ đệm khung nhị phân của radar (byte, từ trường độ dài tới hết footer)
+#define RADAR_MAX_CM     32767   // khoảng cách lớn nhất nhận được: khung Bluetooth dùng i16
 
 // ---------------- Nút nhấn & còi ----------------
 #define LONG_PRESS_MS     3000   // giữ nút 3 giây = hiệu chuẩn MQ9
