@@ -79,6 +79,21 @@ final class AlertCoordinatorTests: XCTestCase {
         XCTAssertEqual(notifications.scheduled.count, 2)
     }
 
+    /// Thử Nghiệm Viên TC3: đã tắt tiếng thì màn chính không còn nút xác nhận và chữ của màn báo động.
+    func testSilencedMainScreenDoesNotLookLikeAlarmScreen() {
+        let silenced = DeviceStatus.sample(alarm: .gasDanger, silenced: true)
+        XCTAssertFalse(silenced.needsAcknowledge)
+        XCTAssertNotEqual(silenced.alarmHeadline, AlarmType.gasDanger.title)
+        XCTAssertTrue(silenced.alarmHeadline.contains(AlarmType.gasDanger.title), "vẫn phải nói rõ còn khí nguy hiểm")
+        XCTAssertNotEqual(silenced.alarmDetail, AlarmType.gasDanger.advice)
+        XCTAssertTrue(silenced.alarmDetail.contains(AlarmType.gasDanger.advice))
+
+        let active = DeviceStatus.sample(alarm: .gasDanger)
+        XCTAssertTrue(active.needsAcknowledge)
+        XCTAssertEqual(active.alarmHeadline, AlarmType.gasDanger.title)
+        XCTAssertFalse(DeviceStatus.sample().needsAcknowledge)
+    }
+
     func testAcknowledgeStopsSirenAtOnce() {
         coordinator.update(.sample(alarm: .person))
         coordinator.acknowledge()
@@ -105,6 +120,14 @@ final class AlertCoordinatorTests: XCTestCase {
         XCTAssertTrue(sound.isPlaying, "còi vẫn kêu")
         XCTAssertEqual(sound.stops, 0)
         XCTAssertTrue(try XCTUnwrap(coordinator.linkLostNotice).contains("Mất kết nối"))
+    }
+
+    func testSignalLostDuringAlarmKeepsScreen() {
+        coordinator.update(.sample(alarm: .person))
+        coordinator.connectionChanged(to: .signalLost)
+        XCTAssertTrue(coordinator.showsAlarmScreen)
+        XCTAssertNotNil(coordinator.linkLostNotice)
+        XCTAssertTrue(sound.isPlaying)
     }
 
     func testLosingLinkDuringAlarmNotifiesOnceInBackground() {

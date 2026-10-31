@@ -38,6 +38,11 @@ nonisolated struct DeviceStatus: Equatable, Sendable {
     var ratio: Double { Double(ratioX100) / 100 }
     var volt: Double { Double(voltMv) / 1000 }
 
+    /// Đã tắt tiếng thì không còn gì để xác nhận, màn chính không được giống màn báo động.
+    var needsAcknowledge: Bool { alarm != .none && !silenced }
+    var alarmHeadline: String { silenced ? "\(alarm.title) (đã tắt tiếng)" : alarm.title }
+    var alarmDetail: String { silenced ? "Còi đã tắt. \(alarm.advice)" : alarm.advice }
+
     /// Câu cảnh báo khi một cảm biến không canh được. Lỗi nói trước vì người dùng không tự gây ra.
     var sensorWarning: String? {
         if gasFault && radarSilent { return "Cảm biến khí và radar đang lỗi, xe không được canh. Hãy kiểm tra dây nối." }

@@ -93,7 +93,7 @@ struct ContentView: View {
             }
             .disabled(monitor.busy)
 
-            if s.alarm != .none {
+            if s.needsAcknowledge {
                 Button { monitor.acknowledge() } label: {
                     Label(s.alarm.acknowledgeTitle, systemImage: "speaker.slash.fill")
                         .frame(maxWidth: .infinity)
@@ -198,13 +198,12 @@ struct StatusBanner: View {
         default: (.red.opacity(0.2), .red, "light.beacon.max.fill")
         }
         VStack(spacing: 6) {
-            Label(status.warmupSec > 0 && status.gasOn ? "Đang làm nóng cảm biến (\(status.warmupSec) s)" : status.alarm.title,
+            Label(status.warmupSec > 0 && status.gasOn ? "Đang làm nóng cảm biến (\(status.warmupSec) s)" : status.alarmHeadline,
                   systemImage: status.warmupSec > 0 && status.alarm == .none ? "hourglass" : icon)
                 .font(.title3.bold())
             if status.alarm != .none {
-                Text(status.alarm.advice).font(.subheadline).multilineTextAlignment(.center)
+                Text(status.alarmDetail).font(.subheadline).multilineTextAlignment(.center)
             }
-            if status.silenced { Text("(đã tắt tiếng)").font(.caption) }
         }
         .foregroundStyle(fg)
         .padding()
@@ -301,6 +300,7 @@ struct AlarmScreen: View {
             .foregroundStyle(.white)
             .padding(24)
         }
+        .accessibilityIdentifier("alarm-screen")
         .onAppear { pulse = true }
     }
 }

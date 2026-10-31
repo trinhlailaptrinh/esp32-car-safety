@@ -55,6 +55,19 @@ final class LeftVehicleReminderTests: XCTestCase {
         XCTAssertEqual(notifications.scheduled.count, 1)
     }
 
+    func testSignalLostSchedulesAndFramesReturningCancels() {
+        connect()
+        reminder.connectionChanged(to: .signalLost, lastStatus: .sample())
+        XCTAssertEqual(notifications.scheduled.count, 1)
+
+        reminder.connectionChanged(to: lost, lastStatus: .sample())
+        XCTAssertEqual(notifications.scheduled.count, 1, "mất hẳn sau đó không đặt lại")
+
+        let before = notifications.cancelled.count
+        connect()
+        XCTAssertEqual(notifications.cancelled.count, before + 1)
+    }
+
     func testUserDisconnectDoesNotSchedule() {
         connect()
         reminder.userDisconnected()
