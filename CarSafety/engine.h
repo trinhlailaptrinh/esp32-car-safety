@@ -30,6 +30,11 @@ struct EngineInput {
   float    flammablePpm;     // max(LPG, CH4)
   bool     gasDigitalAlert;  // chân DO của module đang báo
   bool     present;          // radar đang thấy người
+  float    gasVolt;          // điện áp MQ9 đã quy về chân AO (V)
+  bool     gasWarmedUp;      // MQ9 đã làm nóng xong
+  bool     radarEverActive;  // radar từng gửi byte hoặc OT2 từng lên cao từ lúc bật nguồn
+  bool     calibrating;      // đang đo hiệu chuẩn
+  bool     gasUserCalibrated;// người đã chủ động hiệu chuẩn
 };
 
 struct Engine {
@@ -44,6 +49,10 @@ struct Engine {
   bool      placeHome;        // nơi lắp: true = nhà, false = xe
   bool      autoParkOn;       // cho phép tự đỗ xe khi mất Bluetooth
   bool      connected;        // đang nối iPhone
+  bool      gasFault;         // MQ9 hỏng. Lỗi cảm biến không đổi mức báo động; cảm biến đang tắt thì không báo
+  bool      radarSilent;      // radar không có tín hiệu từ lúc bật nguồn
+  bool      needsCalibration; // người chưa chủ động hiệu chuẩn
+  bool      calibrating;      // đang đo hiệu chuẩn
 
   // Bộ nhớ trong của engine, không đọc trực tiếp
   uint32_t  lastTickMs;
@@ -58,6 +67,10 @@ struct Engine {
   uint32_t  silencedUntilMs;
   bool      autoParkPending;  // đã mất nối, chưa tự đỗ, chưa bị người hủy
   uint32_t  disconnectedSinceMs;
+  uint32_t  bootMs;
+  bool      radarBootDone;    // đã qua RADAR_SILENT_SEC từ lúc bật nguồn, chốt để millis() quay vòng không xoá
+  bool      gasFaultActive;   // điện áp đang nằm trong vùng hỏng liên tục
+  uint32_t  gasFaultSinceMs;
 };
 
 // Gọi một lần khi bật nguồn. Nơi lắp và tự đỗ xe đọc từ bộ nhớ; hai cảm biến luôn bật.

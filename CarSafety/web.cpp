@@ -65,7 +65,7 @@ function load(){fetch('/api/status').then(r=>r.json()).then(d=>{S=d;
  srad.textContent=(d.radarOn?'Tắt':'Bật')+' radar phát hiện người';
  if(!d.gasOn){co.textContent='TẮT';fl.textContent='TẮT'}
  if(!d.radarOn){pr.textContent='TẮT';ds.textContent='-'}
- info.textContent='Radar UART: '+(d.radarUart?'có dữ liệu':'không có dữ liệu')+' · Điện áp MQ9: '+d.volt.toFixed(2)+' V';
+ info.textContent='Radar UART: '+(d.radarUart?'có dữ liệu':'không có dữ liệu')+' · Điện áp MQ9: '+d.volt.toFixed(2)+' V'+(d.gasFault?' · Cảm biến khí có thể hỏng, kiểm tra dây nối':'')+(d.radarSilent?' · Radar chưa có tín hiệu, kiểm tra dây nối':'')+(d.calibrating?' · Đang hiệu chuẩn':(d.needsCal?' · Cần hiệu chuẩn ở nơi không khí sạch':''));
 }).catch(()=>{})}
 setInterval(load,1000);load();
 </script></body></html>)HTML";
@@ -74,17 +74,19 @@ static void handleStatus() {
   const GasReading& g = mq9Get();
   const RadarState& r = radarGet();
   long grace = engineGraceSec(sys, millis());
-  char buf[512];
+  char buf[640];
   snprintf(buf, sizeof(buf),
     "{\"alarm\":\"%s\",\"silenced\":%s,\"warmup\":%u,\"valid\":%s,"
     "\"co\":%.1f,\"lpg\":%.1f,\"ch4\":%.1f,\"ratio\":%.3f,\"r0\":%.2f,\"volt\":%.3f,"
     "\"present\":%s,\"dist\":%d,\"radarUart\":%s,\"parked\":%s,\"grace\":%ld,\"gas\":%d,"
-    "\"gasOn\":%s,\"radarOn\":%s}",
+    "\"gasOn\":%s,\"radarOn\":%s,\"gasFault\":%s,\"radarSilent\":%s,\"needsCal\":%s,\"calibrating\":%s}",
     alarmName(sys.alarm), isSilenced() ? "true" : "false", (unsigned)mq9WarmupRemainingSec(),
     g.valid ? "true" : "false", g.co, g.lpg, g.ch4, g.ratio, mq9GetR0(), g.voltage,
     r.present ? "true" : "false", r.distanceCm, r.uartAlive ? "true" : "false",
     sys.parked ? "true" : "false", grace, (int)sys.gas,
-    sys.gasEnabled ? "true" : "false", sys.radarEnabled ? "true" : "false");
+    sys.gasEnabled ? "true" : "false", sys.radarEnabled ? "true" : "false",
+    sys.gasFault ? "true" : "false", sys.radarSilent ? "true" : "false",
+    sys.needsCalibration ? "true" : "false", sys.calibrating ? "true" : "false");
   server.send(200, "application/json", buf);
 }
 
@@ -113,7 +115,7 @@ void webBegin() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/api/calibrate", HTTP_POST, [] {
-    bool ok = actionCalibrate();
+    bool ok = actionCalibrate();   // ok = đã bắt đầu đo; kết quả xem ở /api/status và tiếng còi
     server.send(ok ? 200 : 409, "text/plain", ok ? "ok" : "fail");
   });
   server.begin();

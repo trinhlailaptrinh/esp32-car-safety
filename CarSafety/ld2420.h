@@ -7,6 +7,7 @@ struct RadarState {
   bool pinPresent;     // theo chân OT2
   bool uartAlive;      // đang nhận được dữ liệu UART
   int  distanceCm;     // khoảng cách mục tiêu (cm), -1 nếu không rõ
+  bool everActive;     // radar từng gửi byte hoặc OT2 từng lên cao từ lúc bật nguồn
 };
 
 void radarBegin();
