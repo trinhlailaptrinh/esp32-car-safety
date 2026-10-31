@@ -4,7 +4,13 @@ import UserNotifications
 @main
 struct XeAnToanApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var monitor = VehicleMonitor()
+    @State private var monitor: VehicleMonitor
+
+    init() {
+        let monitor = VehicleMonitor()
+        _monitor = State(initialValue: monitor)
+        AppDelegate.monitor = monitor
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -16,9 +22,15 @@ struct XeAnToanApp: App {
 }
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    /// App đặt trước khi iOS gọi `didFinishLaunching`.
+    static var monitor: VehicleMonitor?
+
     func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        // iOS đánh thức app để khôi phục Bluetooth: không có màn hình nên `onAppear` không chạy,
+        // mà phải tạo lại CBCentralManager ngay trong lúc khởi động này
+        if launchOptions?[.bluetoothCentrals] != nil { Self.monitor?.start() }
         return true
     }
 

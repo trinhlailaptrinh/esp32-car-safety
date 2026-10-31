@@ -49,7 +49,7 @@ final class AlertCoordinator {
         switch new {
         case .connected:
             linkLost = false
-        case .connecting, .disconnected:
+        case .connecting, .signalLost, .disconnected:
             guard !linkLost else { return }
             linkLost = true
             // Không dừng còi, không đổi `alarm`: mất kết nối không có nghĩa là hết nguy hiểm.

@@ -22,7 +22,7 @@ final class LeftVehicleReminder {
             // Vẫn đọc được mạch nghĩa là người dùng còn ở cạnh xe
             wasConnected = false
             notifications.cancel(id: AlertNotification.leftVehicleId)
-        case .connecting, .disconnected:
+        case .connecting, .signalLost, .disconnected:
             guard wasConnected else { return }
             wasConnected = false
             if let lastStatus, !lastStatus.placeHome {

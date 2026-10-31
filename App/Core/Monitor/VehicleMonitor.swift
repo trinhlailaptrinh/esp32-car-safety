@@ -42,6 +42,12 @@ final class VehicleMonitor {
     var showsAlarmScreen: Bool { alerts.showsAlarmScreen }
     var linkLostNotice: String? { alerts.linkLostNotice }
 
+    /// Mạch thật đang không nối: có lỗi app không tự thoát được (ví dụ sai mã ghép đôi) nên cho người dùng thử lại.
+    var canRetryConnection: Bool {
+        if !isSimulated, case .disconnected = connection { return true }
+        return false
+    }
+
     var voiceEnabled: Bool {
         didSet {
             UserDefaults.standard.set(voiceEnabled, forKey: "voice")
@@ -88,6 +94,12 @@ final class VehicleMonitor {
         connectionTask?.cancel()
         link.stop()
         services.keepScreenOn(false)
+    }
+
+    func retryConnection() {
+        guard started, canRetryConnection else { return }
+        link.stop()
+        link.start()
     }
 
     /// Người dùng chọn xem thử bằng bản Mô phỏng.
