@@ -71,6 +71,8 @@ struct Engine {
   bool      radarBootDone;    // đã qua RADAR_SILENT_SEC từ lúc bật nguồn, chốt để millis() quay vòng không xoá
   bool      gasFaultActive;   // điện áp đang nằm trong vùng hỏng liên tục
   uint32_t  gasFaultSinceMs;
+  bool      outputTestActive; // đang thử còi đèn theo lệnh
+  uint32_t  outputTestUntilMs;
 };
 
 // Gọi một lần khi bật nguồn. Nơi lắp và tự đỗ xe đọc từ bộ nhớ; hai cảm biến luôn bật.
@@ -89,6 +91,10 @@ bool engineSetAutoPark(Engine& e, bool on);
 
 PressResult engineAcknowledge(Engine& e, uint32_t nowMs);       // báo "người": tắt báo; báo khí: tắt tiếng
 PressResult engineShortPress(Engine& e, uint32_t nowMs, bool allowParkToggle);
+
+// Thử còi đèn OUTPUT_TEST_MS, không chặn. Báo động thật luôn thắng: từ chối hoặc dừng thử ngay.
+bool engineStartOutputTest(Engine& e, uint32_t nowMs);
+bool engineOutputTesting(const Engine& e, uint32_t nowMs);
 
 bool engineIsSilenced(const Engine& e, uint32_t nowMs);
 uint16_t engineGraceSec(const Engine& e, uint32_t nowMs);       // giây chờ sau khi đỗ còn lại

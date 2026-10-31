@@ -15,6 +15,7 @@
 #define PIN_LED_RED     33   // LED đỏ: báo động
 #define PIN_BUTTON      32   // nút nhấn nối xuống GND (dùng điện trở kéo lên nội)
 #define PIN_ACC         13   // (tùy chọn) tín hiệu chìa khóa ACC qua opto
+#define PIN_LED_BLE      2   // LED trên mạch: sáng khi đang nối iPhone
 
 // ---------------- Tùy chọn phần cứng ----------------
 #define USE_MQ9_DO       0   // 1 = dùng thêm chân DO của module MQ9 làm báo động phụ
@@ -76,8 +77,19 @@
 // ---------------- Nút nhấn & còi ----------------
 #define LONG_PRESS_MS     3000   // giữ nút 3 giây = hiệu chuẩn MQ9
 #define SILENCE_SEC        300   // nhấn nút khi báo khí = tắt tiếng còi 5 phút
+#define OUTPUT_TEST_MS    1000   // lệnh thử còi và đèn
+
+// ---------------- Bluetooth (xem docs/GIAO_THUC_BLE.md) ----------------
+#define BLE_PASSKEY     246810   // mã ghép đôi nhập trên iPhone, đúng 6 chữ số
+#define BLE_MTU            185   // MTU ưu tiên
+#define BLE_NOTIFY_MS     1000   // khung trạng thái định kỳ
+#define BLE_COMMAND_QUEUE    8   // số lệnh chờ vòng lặp chính xử lý
 
 // ---------------- WiFi (trang web giám sát) ----------------
-#define ENABLE_WEB           1
+// Mặc định tắt: không tranh sóng với Bluetooth, không phát WiFi mật khẩu yếu.
+// Bật bằng môi trường web của PlatformIO (pio run -e web), cờ -DENABLE_WEB=1 thắng dòng dưới.
+#ifndef ENABLE_WEB
+#define ENABLE_WEB           0
+#endif
 #define WIFI_AP_SSID  "XeAnToan-ESP32"
 #define WIFI_AP_PASS  "12345678"     // tối thiểu 8 ký tự

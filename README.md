@@ -88,11 +88,10 @@ Nếu bạn dùng **module còi 3 chân** (VCC, GND, I/O) thì nối thẳng I/O
 
 1. Cài board ESP32: *File → Preferences → Additional Boards Manager URLs*, thêm
    `https://espressif.github.io/arduino-esp32/package_esp32_index.json`, rồi cài **esp32 by Espressif** trong Boards Manager.
-2. Mở file `CarSafety/CarSafety.ino`. Các file `.h` và `.cpp` sẽ tự hiện thành các tab.
-3. Chọn board **ESP32 Dev Module** và cổng COM, rồi nhấn **Upload**.
-4. Mở **Serial Monitor** ở tốc độ 115200 để xem số liệu.
-
-Dự án không cần cài thêm thư viện nào.
+2. Cài thư viện **NimBLE-Arduino** (của h2zero, bản 2.1 trở lên) trong Library Manager.
+3. Mở file `CarSafety/CarSafety.ino`. Các file `.h` và `.cpp` sẽ tự hiện thành các tab.
+4. Chọn board **ESP32 Dev Module**, *Partition Scheme* **Minimal SPIFFS**, và cổng COM, rồi nhấn **Upload**.
+5. Mở **Serial Monitor** ở tốc độ 115200 để xem số liệu.
 
 ### Cách B – PlatformIO (VS Code)
 
