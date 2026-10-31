@@ -1,3 +1,20 @@
 .pio/
 .vscode/
 .DS_Store
+# Project sinh từ project.yml bằng xcodegen
+*.xcodeproj
+xcuserdata/
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+fastlane/report.xml
+fastlane/README.md
+fastlane/Preview.html
+fastlane/test_output
+# Khoá App Store Connect không bao giờ nằm trong repo
+*.p8
+# Bản build cũ của app WiFi, chỉ giữ trên máy
+ios/
+# Test firmware trên máy Mac
+firmware_tests/bin/

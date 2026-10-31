@@ -1,0 +1,61 @@
+# Do Xưởng App gọi khi chủ dự án bấm phát hành (ADR 0016). Khoá App Store Connect nằm ngoài repo,
+# đường dẫn truyền qua biến môi trường ASC_KEY_PATH, ASC_KEY_ID, ASC_ISSUER_ID.
+# Ký hoàn toàn bằng khoá API: máy không cần đăng nhập Apple ID trong Xcode (cách đã chạy với Cờ Tướng Kỳ Đạo).
+default_platform(:ios)
+
+platform :ios do
+  def asc_key
+    app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: ENV.fetch("ASC_KEY_PATH")
+    )
+  end
+
+  # Ký tự động (tạo/cập nhật provisioning profile) bằng khoá API thay cho tài khoản trong Xcode
+  def signing_args
+    require "shellwords"
+    "-allowProvisioningUpdates -authenticationKeyPath #{ENV.fetch('ASC_KEY_PATH').shellescape} " \
+      "-authenticationKeyID #{ENV.fetch('ASC_KEY_ID').shellescape} -authenticationKeyIssuerID #{ENV.fetch('ASC_ISSUER_ID').shellescape}"
+  end
+
+  # Mã đội trong project.yml (Xưởng tự điền khi phát hành nếu thiếu), bundle ID trong Appfile
+  def team_id
+    File.read("../project.yml")[/^\s*DEVELOPMENT_TEAM:\s*"?([A-Z0-9]{10})/, 1] ||
+      UI.user_error!("project.yml chưa có DEVELOPMENT_TEAM")
+  end
+
+  def bundle_ids
+    [CredentialsManager::AppfileConfig.try_fetch_value(:app_identifier)]
+  end
+
+  desc "Build bản phát hành và tải lên TestFlight (số phiên bản/build đã được Xưởng đặt trong project.yml)"
+  lane :beta do
+    key = asc_key
+    team = team_id
+    sh("cd .. && xcodegen generate --quiet")
+    # Bước xuất cho App Store không tự tạo được profile bằng khoá API: tạo/tải sẵn profile App Store
+    # (ký bằng chứng chỉ Apple Distribution có trong máy), rồi xuất ký thủ công.
+    profiles = bundle_ids.to_h do |id|
+      get_provisioning_profile(api_key: key, app_identifier: id, team_id: team, readonly: false,
+                               output_path: "build/profiles", filename: "#{id}.mobileprovision")
+      [id, lane_context[SharedValues::SIGH_UUID]]
+    end
+    build_app(project: "App.xcodeproj", scheme: "App", export_method: "app-store",
+              xcargs: signing_args, output_directory: "build", clean: true,
+              export_options: { signingStyle: "manual", teamID: team, provisioningProfiles: profiles })
+    upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true)
+  end
+
+  desc "Đẩy nội dung trang store từ fastlane/metadata (không ảnh chụp, không nộp duyệt)"
+  lane :metadata do
+    deliver(api_key: asc_key, skip_binary_upload: true, skip_screenshots: true, force: true,
+            submit_for_review: false, run_precheck_before_submit: false)
+  end
+
+  desc "Đẩy ảnh App Store trong fastlane/screenshots (thay ảnh cũ; không đổi nội dung chữ, không nộp duyệt)"
+  lane :screenshots do
+    deliver(api_key: asc_key, skip_binary_upload: true, skip_metadata: true, skip_screenshots: false,
+            overwrite_screenshots: true, force: true, submit_for_review: false, run_precheck_before_submit: false)
+  end
+end
