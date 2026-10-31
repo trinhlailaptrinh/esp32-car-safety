@@ -1,5 +1,5 @@
 // Sinh tự động từ design/tokens.json bởi Xưởng App (ADR 0030). Đừng sửa tay: chọn hoặc chỉnh hướng thiết kế trong
-// tab Thiết kế của app Xưởng, tệp này sẽ được sinh lại. Hướng: Gốc Apple.
+// tab Thiết kế của app Xưởng, tệp này sẽ được sinh lại. Hướng: Cụm đồng hồ táp-lô.
 import CoreText
 import SwiftUI
 #if canImport(UIKit)
@@ -11,32 +11,32 @@ import AppKit
 /// Hệ thiết kế của app: dùng `Theme` thay cho mã màu, cỡ chữ, bo góc ghi cứng trong view.
 enum Theme {
     enum Palette {
-        static let background = Color(light: 0xF2F2F7, dark: 0x000000)
-        static let surface = Color(light: 0xFFFFFF, dark: 0x1C1C1E)
-        static let text = Color(light: 0x000000, dark: 0xFFFFFF)
-        static let secondaryText = Color(light: 0x6C6C70, dark: 0xAEAEB2)
-        static let accent = Color(light: 0x0066CC, dark: 0x409CFF)
-        static let onAccent = Color(light: 0xFFFFFF, dark: 0x000000)
+        static let background = Color(light: 0xE9E9E6, dark: 0x050606)
+        static let surface = Color(light: 0xF8F8F6, dark: 0x121415)
+        static let text = Color(light: 0x101112, dark: 0xF4F5F2)
+        static let secondaryText = Color(light: 0x55585B, dark: 0x8F9598)
+        static let accent = Color(light: 0x24282C, dark: 0xE8ECEA)
+        static let onAccent = Color(light: 0xF8F8F6, dark: 0x101213)
     }
 
     static let fontDesign: Font.Design = .default
     static let textDesign: Font.Design = .default
     /// Phông nhúng trong App/Resources/Fonts (OFL), nil là phông hệ thống.
-    static let displayFamily: String? = nil
-    static let textFamily: String? = nil
+    static let displayFamily: String? = "Inter"
+    static let textFamily: String? = "Inter"
     /// Phông cho con số và nhãn (đồng hồ, điểm, mã, nhãn mục), không dùng cho chữ đọc (ADR 0092).
-    static let numericFamily: String? = nil
+    static let numericFamily: String? = "JetBrains Mono"
     static let numericDesign: Font.Design = .default
-    /// Bố cục: cards — thẻ (khối nội dung bo góc). Hình khối: bo mềm, không viền.
-    static let layout = "cards"
+    /// Bố cục: instrument — dụng cụ đo (số đơn cách, vạch chia, lưới). Hình khối: bo mềm, không viền.
+    static let layout = "instrument"
     static let pillButtons = false
-    static let titleWeight: Font.Weight = .bold
+    static let titleWeight: Font.Weight = .semibold
     /// Bo góc thẻ và nút.
-    static let radius: CGFloat = 12
+    static let radius: CGFloat = 14
     /// Khoảng cách cơ bản giữa các phần tử; dùng bội số (spacing / 2, spacing * 2).
-    static let spacing: CGFloat = 16
-    static let animation: Animation = .smooth(duration: 0.35)
-    static let symbolVariant: SymbolVariants = .fill
+    static let spacing: CGFloat = 12
+    static let animation: Animation = .bouncy(duration: 0.45)
+    static let symbolVariant: SymbolVariants = .none
     /// Vùng chạm tối thiểu theo HIG.
     static let minTapSize: CGFloat = 44
 
