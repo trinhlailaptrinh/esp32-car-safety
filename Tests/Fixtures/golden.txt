@@ -1,0 +1,63 @@
+# Mẫu đối chiếu giao thức Bluetooth, phiên bản 1 (docs/GIAO_THUC_BLE.md).
+# Test C++ (firmware_tests/test_protocol.cpp) và Swift cùng đọc đúng tệp này.
+#
+# Định dạng: dòng trống và dòng bắt đầu bằng # bị bỏ qua. Mỗi dòng còn lại là loại bản ghi
+# rồi các cặp khoá=giá trị cách nhau đúng một dấu cách, số viết thập phân.
+#   status hex=<24 byte> version seq alarm gasLevel <từng cờ 0/1> coPpm flammablePpm
+#          distanceCm ratioX100 warmupSec graceSec voltMv uptimeSec
+#   log hex=<khung> version count bootId events=<mục>,<mục>,...
+#       mỗi mục là uptimeSec:type:arg:value, cũ trước mới sau; count=0 thì events rỗng.
+
+# Mới bật: đang làm nóng, chưa có số đo khí, không thấy khoảng cách
+status hex=01000000300200000000ffff00003c0000009c0103000000 version=1 seq=0 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=60 graceSec=0 voltMv=412 uptimeSec=3
+# Đang lái, không khí sạch
+status hex=0101000034020c005700ffff000200000000e00208070000 version=1 seq=1 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=1 present=0 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=12 flammablePpm=87 distanceCm=-1 ratioX100=512 warmupSec=0 graceSec=0 voltMv=736 uptimeSec=1800
+# Vừa đỗ xe, đang chờ mọi người xuống xe, có người trong tầm radar
+status hex=010200003d02090040008e00120200001b00be0226070000 version=1 seq=2 alarm=0 gasLevel=0 parked=1 silenced=0 gasValid=1 present=1 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=9 flammablePpm=64 distanceCm=142 ratioX100=530 warmupSec=0 graceSec=27 voltMv=702 uptimeSec=1830
+# Báo khí cảnh báo, đã tắt tiếng
+status hex=0103010136023c003601ffffb400000000007206d0070000 version=1 seq=3 alarm=1 gasLevel=1 parked=0 silenced=1 gasValid=1 present=0 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=60 flammablePpm=310 distanceCm=-1 ratioX100=180 warmupSec=0 graceSec=0 voltMv=1650 uptimeSec=2000
+# Báo người bị bỏ quên
+status hex=010402003d0a0800460055001c0200000000b202100e0000 version=1 seq=4 alarm=2 gasLevel=0 parked=1 silenced=0 gasValid=1 present=1 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=1 autoParked=0 calibrating=0 coPpm=8 flammablePpm=70 distanceCm=85 ratioX100=540 warmupSec=0 graceSec=0 voltMv=690 uptimeSec=3600
+# Báo khí nguy hiểm
+status hex=01050302340290013408ffff300000000000320aa00f0000 version=1 seq=5 alarm=3 gasLevel=2 parked=0 silenced=0 gasValid=1 present=0 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=400 flammablePpm=2100 distanceCm=-1 ratioX100=48 warmupSec=0 graceSec=0 voltMv=2610 uptimeSec=4000
+# Nguy hiểm nhất, tự đỗ vì mất Bluetooth, CO và khí cháy bão hoà 65535, seq cuối vòng, uptime lớn nhất
+status hex=01ff04023d1affffffffff7fffffffffffffffffffffffff version=1 seq=255 alarm=4 gasLevel=2 parked=1 silenced=0 gasValid=1 present=1 gasOn=1 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=1 autoParked=1 calibrating=0 coPpm=65535 flammablePpm=65535 distanceCm=32767 ratioX100=65535 warmupSec=65535 graceSec=65535 voltMv=65535 uptimeSec=4294967295
+# Mọi cờ cùng bật, bit6 và bit7 của flagsB vẫn là 0
+status hex=01070000ff3f000000000000000000000000000000000100 version=1 seq=7 alarm=0 gasLevel=0 parked=1 silenced=1 gasValid=1 present=1 gasOn=1 radarOn=1 gasFault=1 radarSilent=1 placeHome=1 autoParkOn=1 needsCalibration=1 personAlarm=1 autoParked=1 calibrating=1 coPpm=0 flammablePpm=0 distanceCm=0 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=65536
+# Mọi cờ cùng tắt
+status hex=01080000000000000000ffff000000000000000000000000 version=1 seq=8 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=0
+# Chỉ một cờ: parked
+status hex=01100000010000000000ffff000000000000000000010000 version=1 seq=16 alarm=0 gasLevel=0 parked=1 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=256
+# Chỉ một cờ: silenced
+status hex=01110000020000000000ffff000000000000000001010000 version=1 seq=17 alarm=0 gasLevel=0 parked=0 silenced=1 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=257
+# Chỉ một cờ: gasValid
+status hex=01120000040000000000ffff000000000000000002010000 version=1 seq=18 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=1 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=258
+# Chỉ một cờ: present
+status hex=01130000080000000000ffff000000000000000003010000 version=1 seq=19 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=1 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=259
+# Chỉ một cờ: gasOn
+status hex=01140000100000000000ffff000000000000000004010000 version=1 seq=20 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=1 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=260
+# Chỉ một cờ: radarOn
+status hex=01150000200000000000ffff000000000000000005010000 version=1 seq=21 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=1 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=261
+# Chỉ một cờ: gasFault
+status hex=01160000400000000000ffff000000000000000006010000 version=1 seq=22 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=1 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=262
+# Chỉ một cờ: radarSilent
+status hex=01170000800000000000ffff000000000000000007010000 version=1 seq=23 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=1 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=263
+# Chỉ một cờ: placeHome
+status hex=01180000000100000000ffff000000000000000008010000 version=1 seq=24 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=1 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=264
+# Chỉ một cờ: autoParkOn
+status hex=01190000000200000000ffff000000000000000009010000 version=1 seq=25 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=1 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=265
+# Chỉ một cờ: needsCalibration
+status hex=011a0000000400000000ffff00000000000000000a010000 version=1 seq=26 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=1 personAlarm=0 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=266
+# Chỉ một cờ: personAlarm
+status hex=011b0000000800000000ffff00000000000000000b010000 version=1 seq=27 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=1 autoParked=0 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=267
+# Chỉ một cờ: autoParked
+status hex=011c0000001000000000ffff00000000000000000c010000 version=1 seq=28 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=1 calibrating=0 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=268
+# Chỉ một cờ: calibrating
+status hex=011d0000002000000000ffff00000000000000000d010000 version=1 seq=29 alarm=0 gasLevel=0 parked=0 silenced=0 gasValid=0 present=0 gasOn=0 radarOn=0 gasFault=0 radarSilent=0 placeHome=0 autoParkOn=0 needsCalibration=0 personAlarm=0 autoParked=0 calibrating=1 coPpm=0 flammablePpm=0 distanceCm=-1 ratioX100=0 warmupSec=0 graceSec=0 voltMv=0 uptimeSec=269
+
+# Nhật ký rỗng
+log hex=0100ffff version=1 count=0 bootId=65535 events=
+# Đủ tám loại sự kiện
+log hex=0108341200000000070000001e000000020100005f00000001020c00780000000401020079000000010009002c01000005010a042d01000006010000ffffffff08000000 version=1 count=8 bootId=4660 events=0:7:0:0,30:2:1:0,95:1:2:12,120:4:1:2,121:1:0:9,300:5:1:1034,301:6:1:0,4294967295:8:0:0
+# Đầy 16 mục, cũ trước mới sau; mục cuối mang value bão hoà
+log hex=0110efbee803000001006400e903000001016500ea03000001026600eb03000001036700ec03000001046800ed03000001006900ee03000001016a00ef03000001026b00f003000001036c00f103000001046d00f203000001006e00f303000001016f00f403000001027000f503000001037100f603000001047200d00700000300ffff version=1 count=16 bootId=48879 events=1000:1:0:100,1001:1:1:101,1002:1:2:102,1003:1:3:103,1004:1:4:104,1005:1:0:105,1006:1:1:106,1007:1:2:107,1008:1:3:108,1009:1:4:109,1010:1:0:110,1011:1:1:111,1012:1:2:112,1013:1:3:113,1014:1:4:114,2000:3:0:65535

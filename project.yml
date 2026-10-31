@@ -39,9 +39,6 @@ targets:
       path: App/Resources/Info.plist
       properties:
         UIBackgroundModes: [bluetooth-central]
-        # Giữ tạm cho app WiFi cũ, việc T08 gỡ cùng DeviceClient
-        NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
   AppTests:
     type: bundle.unit-test
     platform: iOS
