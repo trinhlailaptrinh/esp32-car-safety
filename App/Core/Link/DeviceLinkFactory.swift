@@ -1,6 +1,6 @@
 import Foundation
 
-/// Chưa có thiết bị nào được nối. Giao diện mời người dùng chọn bản Mô phỏng.
+/// Liên kết không có thiết bị: lệnh nào cũng báo chưa nối.
 final class NoDeviceLink: DeviceLink {
     let isSimulated = false
     let connection = LinkConnection.disconnected("Chưa nối thiết bị nào.")
@@ -28,6 +28,7 @@ enum DeviceLinkFactory {
 
     static func make(arguments: [String] = ProcessInfo.processInfo.arguments,
                      environment: [String: String] = ProcessInfo.processInfo.environment) -> any DeviceLink {
-        wantsSimulation(arguments: arguments, environment: environment) ? SimulatedLink() : NoDeviceLink()
+        wantsSimulation(arguments: arguments, environment: environment)
+            ? SimulatedLink() : BluetoothLink(central: CoreBluetoothCentral())
     }
 }
