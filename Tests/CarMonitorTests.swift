@@ -67,4 +67,50 @@ final class CarMonitorTests: XCTestCase {
         await waitUntil { monitor.status?.gasFault == true }
         monitor.stop()
     }
+
+    // MARK: - Thử Nghiệm Viên TC3: khí nguy hiểm phải hiện màn báo động có nút tắt tiếng
+
+    func testGasDangerShowsAlarmScreenUntilSilenced() async {
+        let link = SimulatedLink(scenario: .normal, sleeper: nil)
+        let monitor = CarMonitor(link: link)
+        monitor.start()
+        await waitUntil { monitor.status != nil }
+        XCTAssertFalse(monitor.showsAlarmScreen)
+
+        monitor.runScenario(.gasDanger)
+        link.advance(seconds: 3)
+        await waitUntil { monitor.status?.alarm == .gasDanger }
+        XCTAssertTrue(monitor.showsAlarmScreen)
+
+        monitor.acknowledge()
+        await waitUntil { monitor.status?.silenced == true }
+        XCTAssertFalse(monitor.showsAlarmScreen, "đã tắt tiếng thì trả lại màn chính")
+        monitor.stop()
+    }
+
+    func testAcknowledgeButtonUsesSpecWording() {
+        XCTAssertEqual(AlarmType.gasWarn.acknowledgeTitle, "Tắt tiếng 5 phút")
+        XCTAssertEqual(AlarmType.gasDanger.acknowledgeTitle, "Tắt tiếng 5 phút")
+        XCTAssertEqual(AlarmType.person.acknowledgeTitle, "Đã kiểm tra xe")
+        XCTAssertEqual(AlarmType.critical.acknowledgeTitle, "Đã kiểm tra xe")
+    }
+
+    /// Hộp hỏi quyền của hệ thống che app: `-mockDevice` phải vào thẳng được, không ai bấm hộ.
+    func testSimulationAtLaunchDoesNotAskNotificationPermission() {
+        var asked = 0
+        let monitor = CarMonitor(link: SimulatedLink(scenario: .normal, sleeper: nil),
+                                 askNotificationPermission: { asked += 1 })
+        monitor.start()
+        XCTAssertEqual(asked, 0)
+        monitor.stop()
+    }
+
+    func testRealLinkStillAsksNotificationPermissionOnce() {
+        var asked = 0
+        let monitor = CarMonitor(link: NoDeviceLink(), askNotificationPermission: { asked += 1 })
+        monitor.start()
+        monitor.start()
+        XCTAssertEqual(asked, 1)
+        monitor.stop()
+    }
 }

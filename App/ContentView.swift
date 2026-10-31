@@ -3,6 +3,8 @@ import SwiftUI
 struct ContentView: View {
     @Environment(CarMonitor.self) private var monitor
     @State private var showSettings = false
+    /// Giữ tới khi Cài đặt đóng hẳn: màn báo động không trình bày được từ view đang bị sheet che.
+    @State private var settingsOnScreen = false
     @State private var confirmCalibrate = false
 
     var body: some View {
@@ -26,19 +28,20 @@ struct ContentView: View {
             .background(Color(.systemGroupedBackground))
             .navigationTitle("Xe An Toàn")
             .toolbar {
-                Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                Button {
+                    settingsOnScreen = true
+                    showSettings = true
+                } label: { Image(systemName: "gearshape") }
             }
-            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(isPresented: $showSettings, onDismiss: { settingsOnScreen = false }) {
+                SettingsView().modifier(AlarmCover(allowed: true))
+            }
             .alert("Lỗi", isPresented: Binding(get: { monitor.errorMessage != nil },
                                                set: { if !$0 { monitor.errorMessage = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: { Text(monitor.errorMessage ?? "") }
         }
-        .fullScreenCover(isPresented: Binding(
-            get: { (monitor.status.map { $0.alarm != .none && !$0.silenced }) ?? false },
-            set: { _ in })) {
-            if let s = monitor.status { AlarmScreen(status: s) }
-        }
+        .modifier(AlarmCover(allowed: !settingsOnScreen))
     }
 
     private func readings(_ s: DeviceStatus) -> some View {
@@ -92,8 +95,7 @@ struct ContentView: View {
 
             if s.alarm != .none {
                 Button { monitor.acknowledge() } label: {
-                    Label(s.alarm == .person || s.alarm == .critical ? "Đã kiểm tra xe" : "Tắt tiếng còi 5 phút",
-                          systemImage: "speaker.slash.fill")
+                    Label(s.alarm.acknowledgeTitle, systemImage: "speaker.slash.fill")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent).controlSize(.large).tint(.red)
@@ -236,6 +238,18 @@ struct FirmwareUpdateHelp: View {
     }
 }
 
+/// Trình bày màn báo động từ view đang ở trên cùng, để nó chiếm được màn hình cả khi Cài đặt đang mở.
+private struct AlarmCover: ViewModifier {
+    @Environment(CarMonitor.self) private var monitor
+    let allowed: Bool
+
+    func body(content: Content) -> some View {
+        content.fullScreenCover(isPresented: .constant(allowed && monitor.showsAlarmScreen)) {
+            if let s = monitor.status { AlarmScreen(status: s) }
+        }
+    }
+}
+
 /// Màn hình báo động toàn màn hình, tài xế phải bấm xác nhận.
 struct AlarmScreen: View {
     @Environment(CarMonitor.self) private var monitor
@@ -262,7 +276,7 @@ struct AlarmScreen: View {
                 }
                 Spacer()
                 Button { monitor.acknowledge() } label: {
-                    Text(isPerson ? "ĐÃ KIỂM TRA XE" : "TẮT TIẾNG 5 PHÚT")
+                    Text(status.alarm.acknowledgeTitle)
                         .font(.title2.bold())
                         .frame(maxWidth: .infinity, minHeight: 64)
                 }

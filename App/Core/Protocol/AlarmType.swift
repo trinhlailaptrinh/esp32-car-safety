@@ -31,6 +31,11 @@ nonisolated enum AlarmType: UInt8, Comparable, Sendable {
         }
     }
 
+    /// Nhãn nút xác nhận: báo người phải kiểm tra xe, báo khí chỉ tắt tiếng.
+    var acknowledgeTitle: String {
+        self == .person || self == .critical ? "Đã kiểm tra xe" : "Tắt tiếng 5 phút"
+    }
+
     /// Câu đọc bằng giọng nói.
     var speech: String {
         switch self {

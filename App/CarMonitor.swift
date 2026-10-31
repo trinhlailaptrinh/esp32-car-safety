@@ -16,11 +16,15 @@ final class CarMonitor {
     private(set) var scenario: SimulatedScenario?
     private(set) var isSimulated: Bool
 
+    /// Có báo động chưa tắt tiếng: màn báo động phải chiếm màn hình.
+    var showsAlarmScreen: Bool { status.map { $0.alarm != .none && !$0.silenced } ?? false }
+
     var voiceEnabled: Bool {
         didSet { UserDefaults.standard.set(voiceEnabled, forKey: "voice"); alerts.voiceEnabled = voiceEnabled }
     }
 
     private var link: any DeviceLink
+    private let askNotificationPermission: @MainActor () -> Void
     private let alerts = AlertPlayer()
     private var statusTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
@@ -28,8 +32,10 @@ final class CarMonitor {
     private var lastAlarm: AlarmType = .none
     private var notifiedOffline = false
 
-    init(link: any DeviceLink = DeviceLinkFactory.make()) {
+    init(link: any DeviceLink = DeviceLinkFactory.make(),
+         askNotificationPermission: @escaping @MainActor () -> Void = AlertPlayer.requestNotificationPermission) {
         self.link = link
+        self.askNotificationPermission = askNotificationPermission
         connection = link.connection
         isSimulated = link.isSimulated
         scenario = (link as? SimulatedLink)?.scenario
@@ -40,7 +46,8 @@ final class CarMonitor {
     func start() {
         guard !started else { return }
         started = true
-        AlertPlayer.requestNotificationPermission()
+        // Mô phỏng không cần thông báo nền, và hộp hỏi quyền sẽ che màn hình khi chạy `-mockDevice`
+        if !link.isSimulated { askNotificationPermission() }
         // Để màn hình luôn sáng khi điện thoại đặt trên giá đỡ trong xe
         UIApplication.shared.isIdleTimerDisabled = true
         listen()
