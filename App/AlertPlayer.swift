@@ -60,7 +60,7 @@ final class AlertPlayer: NSObject {
     func notifyDisconnected() {
         let content = UNMutableNotificationContent()
         content.title = "Mất kết nối với xe"
-        content.body = "Không nhận được dữ liệu từ ESP32. Kiểm tra WiFi XeAnToan-ESP32."
+        content.body = "Không nhận được dữ liệu từ xe. Hãy lại gần xe và kiểm tra nguồn của mạch."
         content.sound = .default
         UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "conn", content: content, trigger: nil))
     }
