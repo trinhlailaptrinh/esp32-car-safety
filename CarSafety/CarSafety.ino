@@ -21,49 +21,21 @@
 #include "web.h"
 #include <Preferences.h>
 
-SystemState sys = {};
-static Preferences sensorPrefs;
+Engine sys = {};
+static Preferences settings;
 
 // ------------------------------------------------------------------
-const char* alarmName(AlarmType a) {
-  switch (a) {
-    case ALARM_GAS_WARN:   return "GAS_WARN";
-    case ALARM_PERSON:     return "PERSON";
-    case ALARM_GAS_DANGER: return "GAS_DANGER";
-    case ALARM_CRITICAL:   return "CRITICAL";
-    default:               return "NONE";
-  }
+bool isSilenced() { return engineIsSilenced(sys, millis()); }
+
+// Tiếng bíp khi đổi chế độ đỗ xe nằm ở loop(), chung cho cả lúc engine tự đổi
+void actionSetParked(bool parked) { engineSetParked(sys, parked, millis()); }
+
+static void logPress(PressResult r) {
+  if (r == PRESS_CONFIRMED) Serial.println("[SYS] Da xac nhan kiem tra xe");
+  if (r == PRESS_SILENCED) Serial.printf("[SYS] Tat tieng coi %d giay\n", SILENCE_SEC);
 }
 
-bool isSilenced() {
-  return sys.alarm != ALARM_NONE && sys.alarm <= sys.silencedAlarm &&
-         (int32_t)(sys.silencedUntilMs - millis()) > 0;
-}
-
-void actionSetParked(bool parked) {
-  if (parked == sys.parked) return;
-  sys.parked = parked;
-  sys.parkedSinceMs = millis();
-  sys.presenceAccumMs = 0;
-  if (!parked) sys.personAlarm = false;
-  buzzerChirp(parked ? 2 : 1);
-  Serial.printf("[SYS] Che do: %s\n", parked ? "DO XE (canh gac)" : "DANG LAI");
-}
-
-void actionClearPerson() {
-  // Có người lớn quay lại xe -> tắt báo động và về chế độ đang lái
-  sys.personAlarm = false;
-  sys.presenceAccumMs = 0;
-  actionSetParked(false);
-  Serial.println("[SYS] Da xac nhan kiem tra xe");
-}
-
-void actionSilence() {
-  if (sys.alarm == ALARM_NONE) return;
-  sys.silencedAlarm = sys.alarm;
-  sys.silencedUntilMs = millis() + SILENCE_SEC * 1000UL;
-  Serial.printf("[SYS] Tat tieng coi %d giay\n", SILENCE_SEC);
-}
+void actionAcknowledge() { logPress(engineAcknowledge(sys, millis())); }
 
 bool actionCalibrate() {
   if (!mq9WarmedUp()) {
@@ -76,88 +48,38 @@ bool actionCalibrate() {
   return ok;
 }
 
-void sensorsBegin() {
-  sensorPrefs.begin("sensors", false);
-  sys.gasEnabled = sensorPrefs.getBool("gas", true);
-  sys.radarEnabled = sensorPrefs.getBool("radar", true);
+// Nơi lắp và tự đỗ xe lưu qua mất điện. Cảm biến thì không: bật nguồn luôn bật cả hai.
+void settingsBegin() {
+  if (!settings.begin("settings", false)) Serial.println("[SYS] Khong mo duoc bo nho cai dat, dung mac dinh");
+  bool home = settings.getBool("home", false);
+  bool autoPark = settings.getBool("autopark", true);
+  engineInit(sys, home, autoPark, millis());
 }
 
-// Tắt cảm biến thì bỏ qua báo động của cảm biến đó. Trạng thái được lưu lại sau khi mất điện.
+static void saveSetting(const char* key, bool value) {
+  if (settings.putBool(key, value) == 0) Serial.printf("[SYS] Khong luu duoc %s\n", key);
+}
+
+// Tắt cảm biến thì bỏ qua báo động của cảm biến đó, chỉ tới lần bật nguồn sau.
 void actionSetSensor(bool gas, bool on) {
-  bool& flag = gas ? sys.gasEnabled : sys.radarEnabled;
-  if (flag == on) return;
-  flag = on;
-  sensorPrefs.putBool(gas ? "gas" : "radar", on);
-  if (!gas && !on) { sys.personAlarm = false; sys.presenceAccumMs = 0; }
+  if (!engineSetSensor(sys, gas, on)) return;
   buzzerChirp(on ? 2 : 1);
   Serial.printf("[SYS] %s: %s\n", gas ? "Cam bien khi" : "Radar", on ? "BAT" : "TAT");
 }
 
-// ------------------------------------------------------------------
-// Đánh giá mức khí, có trễ (hysteresis) 20% để không nhảy qua lại quanh ngưỡng
-static GasLevel gasLevelAt(const GasReading& g, float k) {
-  float flam = max(g.lpg, g.ch4);
-  if (g.co >= CO_DANGER_PPM * k || flam >= FLAM_DANGER_PPM * k) return GAS_DANGER;
-  if (g.co >= CO_WARN_PPM * k   || flam >= FLAM_WARN_PPM * k   || g.doTriggered) return GAS_WARN;
-  return GAS_OK;
+void actionSetPlace(bool home) {
+  if (!engineSetPlace(sys, home)) return;
+  saveSetting("home", home);
+  Serial.printf("[SYS] Noi lap: %s\n", home ? "NHA" : "XE");
 }
 
-// Chỉ tăng mức khi vượt ngưỡng liên tục GAS_CONFIRM_SEC, chỉ hạ mức khi dưới ngưỡng liên tục GAS_CLEAR_SEC
-static GasLevel evalGas(const GasReading& g, GasLevel prev) {
-  static uint32_t upSince[3] = {};   // thời điểm bắt đầu vượt liên tục ngưỡng của từng mức (0 = chưa)
-  static uint32_t downSince = 0;
-  if (!g.valid || !sys.gasEnabled) {
-    memset(upSince, 0, sizeof(upSince));
-    downSince = 0;
-    return GAS_OK;
-  }
-  uint32_t now = millis();
-  GasLevel up = gasLevelAt(g, 1.0f);
-  GasLevel down = gasLevelAt(g, 0.8f);
-
-  for (int l = GAS_WARN; l <= GAS_DANGER; l++) {
-    if (up >= l) { if (!upSince[l]) upSince[l] = now; }
-    else upSince[l] = 0;
-  }
-  for (int l = GAS_DANGER; l > prev; l--) {
-    if (upSince[l] && now - upSince[l] >= GAS_CONFIRM_SEC * 1000UL) { downSince = 0; return (GasLevel)l; }
-  }
-
-  if (down < prev) {
-    if (!downSince) downSince = now;
-    if (now - downSince >= GAS_CLEAR_SEC * 1000UL) { downSince = 0; return down; }
-  } else {
-    downSince = 0;
-  }
-  return prev;
+void actionSetAutoPark(bool on) {
+  if (!engineSetAutoPark(sys, on)) return;
+  saveSetting("autopark", on);
+  Serial.printf("[SYS] Tu do xe: %s\n", on ? "BAT" : "TAT");
 }
 
 // ------------------------------------------------------------------
-static void updatePersonLogic(uint32_t dt) {
-  const RadarState& r = radarGet();
-  bool armed = sys.radarEnabled && sys.parked && (millis() - sys.parkedSinceMs >= ARM_GRACE_SEC * 1000UL);
-  if (!armed) { sys.presenceAccumMs = 0; return; }
-
-  if (r.present) {
-    sys.presenceAccumMs += dt;
-  } else {
-    // giảm dần chứ không về 0 ngay: trẻ ngủ có lúc radar không bắt được
-    sys.presenceAccumMs = (sys.presenceAccumMs > dt / 2) ? sys.presenceAccumMs - dt / 2 : 0;
-  }
-  if (!sys.personAlarm && sys.presenceAccumMs >= PERSON_CONFIRM_SEC * 1000UL) {
-    sys.personAlarm = true;
-    Serial.println("[SYS] !!! PHAT HIEN NGUOI BI BO QUEN TREN XE !!!");
-  }
-}
-
-static AlarmType decideAlarm() {
-  if (sys.personAlarm && sys.gas >= GAS_WARN) return ALARM_CRITICAL;
-  if (sys.gas == GAS_DANGER) return ALARM_GAS_DANGER;
-  if (sys.personAlarm) return ALARM_PERSON;
-  if (sys.gas == GAS_WARN) return ALARM_GAS_WARN;
-  return ALARM_NONE;
-}
-
 static void updateOutputs() {
   // Còi
   if (isSilenced()) {
@@ -177,7 +99,7 @@ static void updateOutputs() {
   bool blinkSlow = (t / 500) % 2;
   bool blinkFast = (t / 150) % 2;
   bool warming = !mq9WarmedUp();
-  bool inGrace = sys.parked && (t - sys.parkedSinceMs < ARM_GRACE_SEC * 1000UL);
+  bool inGrace = engineGraceSec(sys, t) > 0;
 
   digitalWrite(PIN_LED_GREEN, sys.alarm == ALARM_NONE && (!warming || blinkSlow));
   digitalWrite(PIN_LED_YELLOW, sys.parked && (!inGrace || blinkSlow));
@@ -203,13 +125,9 @@ static void handleButton() {
       pressedAt = now;
       longDone = false;
     } else if (!longDone) {          // vừa nhả, là nhấn ngắn
-      if (sys.personAlarm) actionClearPerson();
-      else if (sys.alarm != ALARM_NONE && !isSilenced()) { actionSilence(); buzzerChirp(1); }
-#if USE_ACC_INPUT
-      else buzzerChirp(1);           // chế độ do chìa khóa ACC quyết định
-#else
-      else actionSetParked(!sys.parked);
-#endif
+      PressResult r = engineShortPress(sys, now, !USE_ACC_INPUT);   // với ACC, chế độ do chìa khóa quyết định
+      logPress(r);
+      if (r == PRESS_SILENCED || r == PRESS_NONE) buzzerChirp(1);
     }
   }
   if (lastLevel == LOW && !longDone && now - pressedAt >= LONG_PRESS_MS) {
@@ -264,7 +182,7 @@ void setup() {
   digitalWrite(PIN_LED_RED, HIGH);
 
   buzzerBegin();
-  sensorsBegin();
+  settingsBegin();
   mq9Begin();
   radarBegin();
   webBegin();
@@ -275,13 +193,11 @@ void setup() {
 }
 
 void loop() {
-  static uint32_t lastTick = millis();
   static uint32_t lastPrint = 0;
   static AlarmType prevAlarm = ALARM_NONE;
+  static bool prevParked = false;
 
   uint32_t now = millis();
-  uint32_t dt = now - lastTick;
-  lastTick = now;
 
   mq9Update();
   radarUpdate();
@@ -290,14 +206,18 @@ void loop() {
   handleAcc();
 #endif
 
-  sys.gas = evalGas(mq9Get(), sys.gas);
-  updatePersonLogic(dt);
-  sys.alarm = decideAlarm();
+  const GasReading& g = mq9Get();
+  EngineInput in = {now, g.valid, g.co, max(g.lpg, g.ch4), g.doTriggered, radarGet().present};
+  engineTick(sys, in);
 
   if (sys.alarm != prevAlarm) {
     Serial.printf("[SYS] Bao dong: %s -> %s\n", alarmName(prevAlarm), alarmName(sys.alarm));
-    if (sys.alarm == ALARM_NONE) sys.silencedAlarm = ALARM_NONE;
     prevAlarm = sys.alarm;
+  }
+  if (sys.parked != prevParked) {
+    prevParked = sys.parked;
+    buzzerChirp(sys.parked ? 2 : 1);
+    Serial.printf("[SYS] Che do: %s\n", sys.parked ? "DO XE (canh gac)" : "DANG LAI");
   }
 
   updateOutputs();

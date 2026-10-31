@@ -58,6 +58,7 @@
 #define ARM_GRACE_SEC       30   // sau khi bật chế độ đỗ xe, chờ bấy nhiêu giây để mọi người xuống xe
 #define PERSON_CONFIRM_SEC   5   // phải thấy người liên tục bấy nhiêu giây mới báo động
 #define RADAR_TIMEOUT_MS  3000   // không có dữ liệu UART quá thời gian này = coi như mất tín hiệu UART
+#define AUTO_PARK_SEC       60   // đã từng nối iPhone, mất kết nối liên tục bấy nhiêu giây thì tự vào chế độ đỗ xe
 
 // ---------------- Nút nhấn & còi ----------------
 #define LONG_PRESS_MS     3000   // giữ nút 3 giây = hiệu chuẩn MQ9

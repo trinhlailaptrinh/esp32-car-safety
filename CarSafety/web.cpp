@@ -73,11 +73,7 @@ setInterval(load,1000);load();
 static void handleStatus() {
   const GasReading& g = mq9Get();
   const RadarState& r = radarGet();
-  long grace = 0;
-  if (sys.parked) {
-    long left = (long)ARM_GRACE_SEC - (long)((millis() - sys.parkedSinceMs) / 1000);
-    grace = left > 0 ? left : 0;
-  }
+  long grace = engineGraceSec(sys, millis());
   char buf[512];
   snprintf(buf, sizeof(buf),
     "{\"alarm\":\"%s\",\"silenced\":%s,\"warmup\":%u,\"valid\":%s,"
@@ -113,7 +109,7 @@ void webBegin() {
     server.send(200, "text/plain", "ok");
   });
   server.on("/api/silence", HTTP_POST, [] {
-    if (sys.personAlarm) actionClearPerson(); else actionSilence();
+    actionAcknowledge();
     server.send(200, "text/plain", "ok");
   });
   server.on("/api/calibrate", HTTP_POST, [] {
