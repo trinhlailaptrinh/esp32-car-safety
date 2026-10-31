@@ -3,6 +3,8 @@ import Foundation
 nonisolated enum LinkConnection: Equatable, Sendable {
     case connecting
     case connected
+    /// Còn kết nối nhưng mạch im quá lâu: số đang hiện có thể đã cũ.
+    case signalLost
     /// Kèm câu giải thích cho người dùng.
     case disconnected(String)
     /// Mạch nói phiên bản giao thức khác, app không đọc dữ liệu của nó.
@@ -12,6 +14,8 @@ nonisolated enum LinkConnection: Equatable, Sendable {
 nonisolated enum DeviceLinkError: Error, Equatable {
     case notConnected
     case needsFirmwareUpdate
+    case commandFailed
+    case logUnreadable
 }
 
 /// Mọi màn hình làm việc với thiết bị qua giao diện này, không biết đầu kia là mạch thật hay mô phỏng.

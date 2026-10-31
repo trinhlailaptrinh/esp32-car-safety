@@ -19,6 +19,12 @@ final class CarMonitor {
     /// Có báo động chưa tắt tiếng: màn báo động phải chiếm màn hình.
     var showsAlarmScreen: Bool { status.map { $0.alarm != .none && !$0.silenced } ?? false }
 
+    /// Mạch thật đang không nối: có lỗi app không tự thoát được (ví dụ sai mã ghép đôi) nên cho người dùng thử lại.
+    var canRetryConnection: Bool {
+        if !isSimulated, case .disconnected = connection { return true }
+        return false
+    }
+
     var voiceEnabled: Bool {
         didSet { UserDefaults.standard.set(voiceEnabled, forKey: "voice"); alerts.voiceEnabled = voiceEnabled }
     }
@@ -59,6 +65,12 @@ final class CarMonitor {
         connectionTask?.cancel()
         link.stop()
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    func retryConnection() {
+        guard started, canRetryConnection else { return }
+        link.stop()
+        link.start()
     }
 
     /// Người dùng chọn xem thử bằng bản Mô phỏng.
@@ -104,7 +116,7 @@ final class CarMonitor {
             break
         case .connected:
             notifiedOffline = false
-        case .disconnected:
+        case .disconnected, .signalLost:
             // Mất kết nối giữa chừng: không biết tình trạng trong xe nên phải báo tài xế
             if !notifiedOffline && status != nil {
                 notifiedOffline = true

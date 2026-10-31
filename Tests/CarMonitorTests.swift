@@ -1,6 +1,21 @@
 import XCTest
 @testable import App
 
+/// Máy không có Bluetooth: chỉ cần biết link có khởi động lại không.
+@MainActor
+private final class StubCentral: BLECentral {
+    var onEvent: ((BLEEvent) -> Void)?
+    let state = BLEAdapterState.unsupported
+    var activations = 0
+
+    func activate() { activations += 1 }
+    func scan() {}
+    func stopScan() {}
+    func retrievePeripheral(_: UUID) -> (any BLEPeripheral)? { nil }
+    func connect(_: any BLEPeripheral) {}
+    func cancel(_: any BLEPeripheral) {}
+}
+
 @MainActor
 final class CarMonitorTests: XCTestCase {
     /// Luồng giao qua Task nên cần nhường lượt tới khi điều kiện đạt; không chờ theo thời gian thật cố định.
@@ -85,6 +100,38 @@ final class CarMonitorTests: XCTestCase {
         monitor.acknowledge()
         await waitUntil { monitor.status?.silenced == true }
         XCTAssertFalse(monitor.showsAlarmScreen, "đã tắt tiếng thì trả lại màn chính")
+        monitor.stop()
+    }
+
+    // MARK: - Bluetooth thật
+
+    func testRetryRestartsRealLinkAfterItGaveUp() async {
+        let central = StubCentral()
+        let link = BluetoothLink(central: central, sleeper: nil)
+        let monitor = CarMonitor(link: link, askNotificationPermission: {})
+        monitor.retryConnection()
+        XCTAssertEqual(central.activations, 0, "chưa bắt đầu thì chưa có gì để thử lại")
+
+        monitor.start()
+        await waitUntil {
+            if case .disconnected(let message) = monitor.connection { return message.contains("Mô phỏng") }
+            return false
+        }
+        XCTAssertTrue(monitor.canRetryConnection)
+        XCTAssertEqual(central.activations, 1)
+
+        monitor.retryConnection()
+        XCTAssertEqual(central.activations, 2)
+        monitor.stop()
+    }
+
+    func testSimulationNeverOffersRetry() async {
+        let link = SimulatedLink(scenario: .disconnected, sleeper: nil)
+        let monitor = CarMonitor(link: link)
+        monitor.start()
+        link.advance(seconds: 6)
+        await waitUntil { monitor.connection != .connected }
+        XCTAssertFalse(monitor.canRetryConnection)
         monitor.stop()
     }
 

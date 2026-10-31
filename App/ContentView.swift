@@ -160,6 +160,9 @@ struct ConnectionBar: View {
             case .connecting:
                 ProgressView().controlSize(.mini)
                 Text("Đang kết nối…")
+            case .signalLost:
+                Circle().fill(.red).frame(width: 8, height: 8)
+                Text("Mất tín hiệu từ xe. Số đang hiện có thể đã cũ.")
             case .disconnected(let msg):
                 Circle().fill(.red).frame(width: 8, height: 8)
                 Text(msg)
@@ -218,6 +221,10 @@ struct NotConnectedHelp: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Chưa kết nối với xe", systemImage: "antenna.radiowaves.left.and.right.slash").font(.headline)
                 Text("Chưa có bộ thiết bị nào được nối. Bản Mô phỏng cho bạn xem thử các tình huống báo động mà không cần mạch.")
+                if monitor.canRetryConnection {
+                    Button("Thử nối lại") { monitor.retryConnection() }
+                        .buttonStyle(.borderedProminent)
+                }
                 Button("Dùng bản Mô phỏng") { monitor.useSimulation() }
                     .buttonStyle(.bordered)
             }
