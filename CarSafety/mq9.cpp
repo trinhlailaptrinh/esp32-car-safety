@@ -1,11 +1,12 @@
 #include "mq9.h"
 #include "config.h"
 #include <Preferences.h>
-#include <math.h>
 
 static Preferences prefs;
 static GasReading g = {};
-static float r0 = 0;              // điện trở cảm biến trong không khí sạch (kOhm)
+static Mq9CalStore store = {};    // R0: điện trở cảm biến trong không khí sạch (kOhm)
+static Mq9Calibration cal = {};
+static Mq9CalResult pendingResult = MQ9_CAL_RUNNING;
 static float vFiltered = -1;      // điện áp đã lọc
 static uint32_t startMs = 0;
 static uint32_t lastSampleMs = 0;
@@ -17,26 +18,13 @@ static float readSensorVolt() {
   return vAdc * MQ9_DIVIDER_RATIO;
 }
 
-// Mạch module: Vc -- Rs -- AO -- RL -- GND  =>  Rs = RL * (Vc - Vout) / Vout
-static float voltToRs(float v) {
-  if (v < 0.01f) v = 0.01f;
-  if (v > MQ9_VC - 0.01f) v = MQ9_VC - 0.01f;
-  return MQ9_RL_KOHM * (MQ9_VC - v) / v;
-}
-
-static float toPpm(float ratio, float a, float b) {
-  float p = a * powf(ratio, b);
-  if (p < 0) p = 0;
-  if (p > 100000) p = 100000;
-  return p;
-}
-
 void mq9Begin() {
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_MQ9_AO, ADC_11db);   // đo được tới ~3.1V
   pinMode(PIN_MQ9_DO, INPUT);
   prefs.begin("mq9", false);
-  r0 = prefs.getFloat("r0", 0);
+  store.r0 = prefs.getFloat("r0", 0);
+  store.userDone = prefs.getBool("r0user", store.r0 > 0);   // R0 từ bản cũ: người đã giữ nút đo
   startMs = millis();
 }
 
@@ -47,28 +35,49 @@ uint32_t mq9WarmupRemainingSec() {
   return MQ9_WARMUP_SEC - (millis() - startMs) / 1000;
 }
 
-float mq9GetR0() { return r0; }
+float mq9GetR0() { return store.r0; }
 
-bool mq9Calibrate() {
-  // Lấy trung bình Rs trong khoảng 2 giây
-  float sumRs = 0;
-  const int n = 20;
-  for (int i = 0; i < n; i++) {
-    sumRs += voltToRs(readSensorVolt());
-    delay(100);
+bool mq9CalibrateStart() {
+  if (!mq9WarmedUp()) return false;
+  return mq9CalStart(cal, true, millis());
+}
+
+bool mq9Calibrating() { return cal.active; }
+
+bool mq9UserCalibrated() { return store.userDone; }
+
+Mq9CalResult mq9TakeCalResult() {
+  const Mq9CalResult r = pendingResult;
+  pendingResult = MQ9_CAL_RUNNING;
+  return r;
+}
+
+// Mỗi lần gọi lấy nhiều nhất một mẫu, lịch mẫu riêng với nhịp 200 ms của số đo
+static void stepCalibration() {
+  const uint32_t now = millis();
+  if (mq9AutoCalDue(cal, store.r0, mq9WarmedUp(), now)) {
+    Serial.println("[MQ9] Chua co R0 -> tu hieu chuan (hay dam bao khong khi sach!)");
+    mq9CalStart(cal, false, now);
   }
-  float newR0 = (sumRs / n) / MQ9_CLEAN_AIR_RATIO;
-  if (newR0 < 0.1f || newR0 > 1000.0f) {
-    Serial.printf("[MQ9] Hieu chuan THAT BAI (R0=%.2f kOhm). Kiem tra day noi!\n", newR0);
-    return false;
+  if (!mq9CalDue(cal, now)) return;
+
+  const bool byUser = cal.byUser;
+  const Mq9CalResult r = mq9CalSample(cal, readSensorVolt(), now, store);
+  if (r == MQ9_CAL_RUNNING) return;
+
+  if (r == MQ9_CAL_OK) {
+    prefs.putFloat("r0", store.r0);
+    prefs.putBool("r0user", store.userDone);
+    Serial.printf("[MQ9] Hieu chuan xong: R0 = %.2f kOhm (da luu)\n", store.r0);
+  } else {
+    Serial.println("[MQ9] Hieu chuan THAT BAI. Kiem tra day noi!");
   }
-  r0 = newR0;
-  prefs.putFloat("r0", r0);
-  Serial.printf("[MQ9] Hieu chuan xong: R0 = %.2f kOhm (da luu)\n", r0);
-  return true;
+  if (byUser) pendingResult = r;
 }
 
 void mq9Update() {
+  stepCalibration();
+
   if (millis() - lastSampleMs < 200) return;   // 5 lần/giây
   lastSampleMs = millis();
 
@@ -78,34 +87,24 @@ void mq9Update() {
   hist[histPos] = readSensorVolt();
   histPos = (histPos + 1) % MQ9_MEDIAN_N;
   if (histCount < MQ9_MEDIAN_N) histCount++;
-  float sorted[MQ9_MEDIAN_N];
-  memcpy(sorted, hist, sizeof(float) * histCount);
-  for (int i = 1; i < histCount; i++)
-    for (int j = i; j > 0 && sorted[j - 1] > sorted[j]; j--) { float t = sorted[j]; sorted[j] = sorted[j - 1]; sorted[j - 1] = t; }
-  float v = sorted[histCount / 2];
+  float v = mq9Median(hist, histCount);
   vFiltered = (vFiltered < 0) ? v : vFiltered * (1 - MQ9_FILTER_ALPHA) + v * MQ9_FILTER_ALPHA;
 
   g.voltage = vFiltered;
-  g.rs = voltToRs(vFiltered);
+  g.rs = mq9VoltToRs(vFiltered);
 #if USE_MQ9_DO
   g.doTriggered = mq9WarmedUp() && digitalRead(PIN_MQ9_DO) == MQ9_DO_ACTIVE;
 #else
   g.doTriggered = false;
 #endif
 
-  // Lần đầu chạy (chưa có R0): tự hiệu chuẩn khi làm nóng xong
-  if (mq9WarmedUp() && r0 <= 0) {
-    Serial.println("[MQ9] Chua co R0 -> tu hieu chuan (hay dam bao khong khi sach!)");
-    mq9Calibrate();
+  if (store.r0 > 0) {
+    g.ratio = g.rs / store.r0;
+    g.co  = mq9RatioToPpm(g.ratio, CO_A, CO_B);
+    g.lpg = mq9RatioToPpm(g.ratio, LPG_A, LPG_B);
+    g.ch4 = mq9RatioToPpm(g.ratio, CH4_A, CH4_B);
   }
-
-  if (r0 > 0) {
-    g.ratio = g.rs / r0;
-    g.co  = toPpm(g.ratio, CO_A, CO_B);
-    g.lpg = toPpm(g.ratio, LPG_A, LPG_B);
-    g.ch4 = toPpm(g.ratio, CH4_A, CH4_B);
-  }
-  g.valid = mq9WarmedUp() && r0 > 0;
+  g.valid = mq9WarmedUp() && store.r0 > 0;
 }
 
 const GasReading& mq9Get() { return g; }

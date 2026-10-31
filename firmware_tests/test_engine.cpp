@@ -1,7 +1,9 @@
 // Test lõi quyết định: mỗi kịch bản chạy engine theo từng bước thời gian như vòng lặp thật.
+#include <math.h>
 #include "check.h"
 #include "config.h"
 #include "engine.h"
+#include "mq9_calc.h"
 
 namespace {
 
@@ -571,6 +573,304 @@ void testSensorsBackOnAfterPowerCycle() {
   CHECK(!s.e.parked);
 }
 
+// ------------------------------------------------------------------
+// Lỗi cảm biến (đặc tả mục 6)
+Sim warmedSim(uint32_t start = 0) {
+  Sim s(false, true, start);
+  s.in.gasWarmedUp = true;
+  s.in.gasVolt = 1.0f;
+  s.in.radarEverActive = true;
+  s.tick();
+  return s;
+}
+
+void testGasFaultAfterTenSecondsLowVoltage() {
+  Sim s = warmedSim();
+  CHECK(!s.e.gasFault);
+  s.in.gasVolt = 0.02f;
+  s.run(9900);
+  CHECK(!s.e.gasFault);
+  s.run(100);
+  CHECK(s.e.gasFault);
+
+  s.in.gasVolt = 1.0f;
+  s.tick();
+  CHECK(!s.e.gasFault);
+}
+
+void testGasFaultHighVoltage() {
+  Sim s = warmedSim();
+  s.in.gasVolt = 4.6f;
+  s.run(10000);
+  CHECK(s.e.gasFault);
+}
+
+void testGasFaultNeedsContinuousBadVoltage() {
+  Sim s = warmedSim();
+  s.in.gasVolt = 0.02f;
+  s.run(9000);
+  s.in.gasVolt = 1.0f;
+  s.run(100);
+  s.in.gasVolt = 0.02f;
+  s.run(9000);
+  CHECK(!s.e.gasFault);
+  s.run(1000);
+  CHECK(s.e.gasFault);
+}
+
+void testNoGasFaultBeforeWarmup() {
+  Sim s = warmedSim();
+  s.in.gasWarmedUp = false;
+  s.in.gasVolt = 0.0f;
+  s.run(60000);
+  CHECK(!s.e.gasFault);
+
+  s.in.gasWarmedUp = true;     // chỉ tính từ lúc làm nóng xong
+  s.run(9900);
+  CHECK(!s.e.gasFault);
+  s.run(100);
+  CHECK(s.e.gasFault);
+}
+
+void testGasFaultIndependentOfR0() {
+  Sim s = warmedSim();
+  s.in.gasValid = false;       // dây đứt ngay lần đầu, chưa đo được R0
+  s.in.gasVolt = 0.0f;
+  s.run(10000);
+  CHECK(s.e.gasFault);
+}
+
+void testGasFaultHiddenWhileSensorOff() {
+  Sim s = warmedSim();
+  s.in.gasVolt = 0.02f;
+  s.run(10000);
+  CHECK(s.e.gasFault);
+  engineSetSensor(s.e, true, false);
+  s.tick();
+  CHECK(!s.e.gasFault);
+}
+
+void testGasFaultDoesNotRaiseAlarm() {
+  Sim s = warmedSim();
+  s.in.gasVolt = 0.02f;
+  s.run(20000);
+  CHECK(s.e.gasFault);
+  CHECK_EQ(s.e.alarm, ALARM_NONE);
+}
+
+void testRadarSilentAfterThirtySeconds() {
+  Sim s;
+  s.run(29900);
+  CHECK(!s.e.radarSilent);
+  s.run(100);
+  CHECK(s.e.radarSilent);
+
+  s.in.radarEverActive = true; // byte đầu tiên, hoặc OT2 lên cao, đến muộn
+  s.tick();
+  CHECK(!s.e.radarSilent);
+}
+
+void testRadarNotSilentWhenSeenInTime() {
+  Sim s;
+  s.run(5000);
+  s.in.radarEverActive = true;
+  s.run(120000);
+  CHECK(!s.e.radarSilent);
+}
+
+void testRadarSilentAcrossMillisWrap() {
+  Sim s(false, true, 0xFFFFF000UL);
+  s.run(29900);
+  CHECK(!s.e.radarSilent);
+  s.run(100);
+  CHECK(s.e.radarSilent);
+  s.run(30000);                // không tắt rồi bật lại khi millis() quay vòng
+  CHECK(s.e.radarSilent);
+}
+
+void testRadarSilentHiddenWhileRadarOff() {
+  Sim s;
+  s.run(30000);
+  engineSetSensor(s.e, false, false);
+  s.tick();
+  CHECK(!s.e.radarSilent);
+  engineSetSensor(s.e, false, true);
+  s.tick();
+  CHECK(s.e.radarSilent);
+}
+
+void testNeedsCalibrationFollowsInput() {
+  Sim s;
+  CHECK(s.e.needsCalibration);
+  s.in.gasUserCalibrated = true;
+  s.tick();
+  CHECK(!s.e.needsCalibration);
+}
+
+// ------------------------------------------------------------------
+// Hiệu chuẩn theo bước (đặc tả mục 7)
+void testCalibrationRunsInStepsWhileEngineKeepsGoing() {
+  Sim s = warmedSim();
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+
+  s.in.coPpm = CO_DANGER_PPM + 10;   // khí đã vượt ngưỡng trước khi đo
+  s.run(2000);
+  CHECK_EQ(s.e.alarm, ALARM_NONE);
+
+  const uint32_t start = s.t;
+  CHECK(mq9CalStart(cal, true, s.t));
+  s.in.calibrating = cal.active;
+  s.tick();
+  CHECK(s.e.calibrating);
+
+  int samples = 0;
+  Mq9CalResult result = MQ9_CAL_RUNNING;
+  while (cal.active && s.t - start < 5000) {
+    s.t += 10;                       // mỗi vòng lặp một mẩu nhỏ, engine vẫn chạy giữa các mẫu
+    if (mq9CalDue(cal, s.t)) {
+      samples++;
+      result = mq9CalSample(cal, 1.0f, s.t, store);
+    }
+    s.in.calibrating = cal.active;
+    s.tick();
+    if (s.t - start == 1500) CHECK_EQ(store.r0, 0);   // chưa xong thì chưa đổi R0
+  }
+
+  CHECK_EQ(result, MQ9_CAL_OK);
+  CHECK_EQ(samples, MQ9_CAL_SAMPLES);
+  CHECK_EQ(s.t - start, (uint32_t)MQ9_CAL_SAMPLES * MQ9_CAL_INTERVAL_MS);   // đúng 2 giây
+  CHECK(fabsf(store.r0 - 40.0f / 9.6f) < 0.001f);
+  CHECK(!s.e.calibrating);
+  CHECK_EQ(s.e.alarm, ALARM_GAS_DANGER);   // báo khí vẫn lên trong lúc đo
+}
+
+// Đo trọn một lượt với cùng một điện áp, trả kết quả cuối
+Mq9CalResult runCalibration(Mq9Calibration& cal, Mq9CalStore& store, bool byUser, float volt, uint32_t& t) {
+  CHECK(mq9CalStart(cal, byUser, t));
+  Mq9CalResult r = MQ9_CAL_RUNNING;
+  for (int i = 0; i < MQ9_CAL_SAMPLES * 200 && r == MQ9_CAL_RUNNING; i++) {
+    t += 5;
+    if (mq9CalDue(cal, t)) r = mq9CalSample(cal, volt, t, store);
+  }
+  return r;
+}
+
+void testCalibrationNotDueBetweenSamples() {
+  Mq9Calibration cal = {};
+  CHECK(!mq9CalDue(cal, 1000));      // chưa bắt đầu
+  CHECK(mq9CalStart(cal, true, 1000));
+  CHECK(!mq9CalDue(cal, 1000 + MQ9_CAL_INTERVAL_MS - 1));
+  CHECK(mq9CalDue(cal, 1000 + MQ9_CAL_INTERVAL_MS));
+}
+
+void testCalibrationCannotStartTwice() {
+  Mq9Calibration cal = {};
+  CHECK(mq9CalStart(cal, false, 0));
+  CHECK(!mq9CalStart(cal, true, 50));
+  CHECK(!cal.byUser);
+}
+
+void testCalibrationAveragesSamples() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  mq9CalStart(cal, true, t);
+  Mq9CalResult r = MQ9_CAL_RUNNING;
+  for (int i = 0; i < MQ9_CAL_SAMPLES; i++) {
+    t += MQ9_CAL_INTERVAL_MS;
+    r = mq9CalSample(cal, i % 2 ? 1.0f : 2.5f, t, store);   // Rs lần lượt 10k và 40k
+  }
+  CHECK_EQ(r, MQ9_CAL_OK);
+  CHECK(fabsf(store.r0 - 25.0f / 9.6f) < 0.001f);
+}
+
+void testCalibrationAcrossMillisWrap() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0xFFFFFF00UL;
+  CHECK_EQ(runCalibration(cal, store, true, 1.0f, t), MQ9_CAL_OK);
+  CHECK(fabsf(store.r0 - 40.0f / 9.6f) < 0.001f);
+}
+
+void testCalibrationFailsOnBrokenWire() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  store.r0 = 7.0f;
+  store.userDone = true;
+  uint32_t t = 0;
+  // 0,02 V cho R0 lọt khoảng hợp lệ, nhưng đây là dây đứt: không được lưu thành chuẩn
+  CHECK_EQ(runCalibration(cal, store, true, 0.02f, t), MQ9_CAL_FAILED);
+  CHECK(fabsf(store.r0 - 7.0f) < 0.001f);
+  CHECK(!cal.active);
+}
+
+void testCalibrationFailsWhenR0OutOfRange() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  // 4,59 V chưa tính là hỏng nhưng R0 = 0,093 kOhm, dưới mức tối thiểu
+  CHECK_EQ(runCalibration(cal, store, true, 4.59f, t), MQ9_CAL_FAILED);
+  CHECK_EQ(store.r0, 0);
+  CHECK(!store.userDone);
+}
+
+void testOneBadSampleFailsCalibration() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  mq9CalStart(cal, true, t);
+  Mq9CalResult r = MQ9_CAL_RUNNING;
+  for (int i = 0; i < MQ9_CAL_SAMPLES; i++) {
+    t += MQ9_CAL_INTERVAL_MS;
+    r = mq9CalSample(cal, i == 7 ? 0.0f : 1.0f, t, store);
+  }
+  CHECK_EQ(r, MQ9_CAL_FAILED);
+}
+
+void testAutoCalibrationKeepsNeedsCalibration() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  CHECK_EQ(runCalibration(cal, store, false, 1.0f, t), MQ9_CAL_OK);
+  CHECK(store.r0 > 0);               // có số đo tạm
+  CHECK(!store.userDone);            // nhưng người chưa chủ động hiệu chuẩn
+
+  CHECK_EQ(runCalibration(cal, store, true, 2.5f, t), MQ9_CAL_OK);
+  CHECK(store.userDone);
+  CHECK(fabsf(store.r0 - 10.0f / 9.6f) < 0.001f);
+
+  CHECK_EQ(runCalibration(cal, store, false, 1.0f, t), MQ9_CAL_OK);
+  CHECK(store.userDone);             // đã hiệu chuẩn rồi thì không mất
+}
+
+void testFailedUserCalibrationKeepsNeedsCalibration() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  CHECK_EQ(runCalibration(cal, store, true, 0.0f, t), MQ9_CAL_FAILED);
+  CHECK(!store.userDone);
+}
+
+void testAutoCalibrationWaitsForWarmupAndMissingR0() {
+  Mq9Calibration cal = {};
+  CHECK(!mq9AutoCalDue(cal, 0.0f, false, 1000));
+  CHECK(mq9AutoCalDue(cal, 0.0f, true, 1000));
+  CHECK(!mq9AutoCalDue(cal, 3.0f, true, 1000));
+  mq9CalStart(cal, false, 1000);
+  CHECK(!mq9AutoCalDue(cal, 0.0f, true, 1000));   // đang đo
+}
+
+void testAutoCalibrationRetriesSlowlyAfterFailure() {
+  Mq9Calibration cal = {};
+  Mq9CalStore store = {};
+  uint32_t t = 0;
+  CHECK_EQ(runCalibration(cal, store, false, 0.0f, t), MQ9_CAL_FAILED);
+  // Cảm biến hỏng không được giữ cờ "đang đo" bật mãi
+  CHECK(!mq9AutoCalDue(cal, 0.0f, true, t + MQ9_AUTO_CAL_RETRY_MS - 1));
+  CHECK(mq9AutoCalDue(cal, 0.0f, true, t + MQ9_AUTO_CAL_RETRY_MS));
+}
+
 }  // namespace
 
 int main() {
@@ -623,6 +923,32 @@ int main() {
   testGasOffStopsGasAlarm();
   testRadarOffStopsPersonAlarm();
   testSensorsBackOnAfterPowerCycle();
+
+  testGasFaultAfterTenSecondsLowVoltage();
+  testGasFaultHighVoltage();
+  testGasFaultNeedsContinuousBadVoltage();
+  testNoGasFaultBeforeWarmup();
+  testGasFaultIndependentOfR0();
+  testGasFaultHiddenWhileSensorOff();
+  testGasFaultDoesNotRaiseAlarm();
+  testRadarSilentAfterThirtySeconds();
+  testRadarNotSilentWhenSeenInTime();
+  testRadarSilentAcrossMillisWrap();
+  testRadarSilentHiddenWhileRadarOff();
+  testNeedsCalibrationFollowsInput();
+
+  testCalibrationRunsInStepsWhileEngineKeepsGoing();
+  testCalibrationNotDueBetweenSamples();
+  testCalibrationCannotStartTwice();
+  testCalibrationAveragesSamples();
+  testCalibrationAcrossMillisWrap();
+  testCalibrationFailsOnBrokenWire();
+  testCalibrationFailsWhenR0OutOfRange();
+  testOneBadSampleFailsCalibration();
+  testAutoCalibrationKeepsNeedsCalibration();
+  testFailedUserCalibrationKeepsNeedsCalibration();
+  testAutoCalibrationWaitsForWarmupAndMissingR0();
+  testAutoCalibrationRetriesSlowlyAfterFailure();
 
   return CHECK_DONE("test_engine");
 }

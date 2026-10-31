@@ -43,9 +43,11 @@ bool actionCalibrate() {
     buzzerChirp(4);
     return false;
   }
-  bool ok = mq9Calibrate();
-  buzzerChirp(ok ? 3 : 4);
-  return ok;
+  if (!mq9CalibrateStart()) {
+    buzzerChirp(4);
+    return false;
+  }
+  return true;   // kết quả báo bằng còi ở loop() khi đo xong
 }
 
 // Nơi lắp và tự đỗ xe lưu qua mất điện. Cảm biến thì không: bật nguồn luôn bật cả hai.
@@ -155,11 +157,14 @@ static void printStatus() {
     Serial.printf("[MQ9] V=%.2f Rs/R0=%.2f CO=%.0f LPG=%.0f CH4=%.0f ppm%s | ",
                   g.voltage, g.ratio, g.co, g.lpg, g.ch4, g.doTriggered ? " DO!" : "");
   }
-  Serial.printf("[RADAR] %s d=%dcm (uart:%s pin:%d) | [SYS] %s %s%s%s%s\n",
+  Serial.printf("[RADAR] %s d=%dcm (uart:%s pin:%d) | [SYS] %s %s%s%s%s%s%s%s%s\n",
                 r.present ? "CO NGUOI" : "trong", r.distanceCm, r.uartAlive ? "ok" : "--",
                 r.pinPresent, sys.parked ? "DO-XE" : "LAI", alarmName(sys.alarm),
                 isSilenced() ? " (tat tieng)" : "",
-                sys.gasEnabled ? "" : " [khi:TAT]", sys.radarEnabled ? "" : " [radar:TAT]");
+                sys.gasEnabled ? "" : " [khi:TAT]", sys.radarEnabled ? "" : " [radar:TAT]",
+                sys.gasFault ? " [khi:LOI]" : "", sys.radarSilent ? " [radar:IM]" : "",
+                sys.needsCalibration ? " [can hieu chuan]" : "",
+                sys.calibrating ? " [dang hieu chuan]" : "");
 }
 
 // ------------------------------------------------------------------
@@ -200,6 +205,8 @@ void loop() {
   uint32_t now = millis();
 
   mq9Update();
+  Mq9CalResult calResult = mq9TakeCalResult();
+  if (calResult != MQ9_CAL_RUNNING) buzzerChirp(calResult == MQ9_CAL_OK ? 3 : 4);
   radarUpdate();
   handleButton();
 #if USE_ACC_INPUT
@@ -207,7 +214,8 @@ void loop() {
 #endif
 
   const GasReading& g = mq9Get();
-  EngineInput in = {now, g.valid, g.co, max(g.lpg, g.ch4), g.doTriggered, radarGet().present};
+  EngineInput in = {now, g.valid, g.co, max(g.lpg, g.ch4), g.doTriggered, radarGet().present,
+                    g.voltage, mq9WarmedUp(), radarGet().everActive, mq9Calibrating(), mq9UserCalibrated()};
   engineTick(sys, in);
 
   if (sys.alarm != prevAlarm) {

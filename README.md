@@ -127,8 +127,8 @@ Với Arduino IDE, mở file `test-buzzer-mq9/TestBuzzerMQ9/TestBuzzerMQ9.ino`.
 
 1. Đặt mạch ở **nơi thoáng, không khí sạch**, tốt nhất là ngoài trời.
 2. Cấp điện và chờ đèn xanh hết nháy. Mặc định cần 60 giây làm nóng.
-3. ESP32 tự đo điện trở chuẩn R0 và lưu vào bộ nhớ. Lần sau không cần đo lại.
-4. Muốn đo lại thì **giữ nút 3 giây**. Còi kêu 3 tiếng là thành công, 4 tiếng là lỗi.
+3. ESP32 tự đo điện trở chuẩn R0 tạm và lưu vào bộ nhớ. Số đo tạm này vẫn kèm nhắc "cần hiệu chuẩn".
+4. Để bỏ nhắc, hoặc muốn đo lại, **giữ nút 3 giây** ở nơi không khí sạch. Mạch đo khoảng 2 giây và vẫn hoạt động bình thường trong lúc đó. Còi kêu 3 tiếng là thành công, 4 tiếng là lỗi.
 
 > Cảm biến MQ mới mua nên được cấp điện liên tục **24–48 giờ** trước khi hiệu chuẩn để số đo ổn định.
 

@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "config.h"
+#include "mq9_calc.h"
 
 static const uint32_t GAS_CONFIRM_MS = GAS_CONFIRM_SEC * 1000UL;
 static const uint32_t GAS_CLEAR_MS   = GAS_CLEAR_SEC * 1000UL;
@@ -7,6 +8,8 @@ static const uint32_t GRACE_MS       = ARM_GRACE_SEC * 1000UL;
 static const uint32_t PERSON_MS      = PERSON_CONFIRM_SEC * 1000UL;
 static const uint32_t SILENCE_MS     = SILENCE_SEC * 1000UL;
 static const uint32_t AUTO_PARK_MS   = AUTO_PARK_SEC * 1000UL;
+static const uint32_t MQ9_FAULT_MS   = MQ9_FAULT_SEC * 1000UL;
+static const uint32_t RADAR_SILENT_MS = RADAR_SILENT_SEC * 1000UL;
 
 static void enterPark(Engine& e, uint32_t now, bool automatic) {
   e.parked = true;
@@ -104,6 +107,24 @@ static AlarmType decideAlarm(const Engine& e, bool present) {
 }
 
 // ------------------------------------------------------------------
+static void updateSensorHealth(Engine& e, const EngineInput& in) {
+  const uint32_t now = in.nowMs;
+  if (!in.gasWarmedUp || !e.gasEnabled || !mq9VoltFaulty(in.gasVolt)) {
+    e.gasFaultActive = false;
+    e.gasFault = false;
+  } else {
+    if (!e.gasFaultActive) { e.gasFaultActive = true; e.gasFaultSinceMs = now; }
+    if (now - e.gasFaultSinceMs >= MQ9_FAULT_MS) e.gasFault = true;
+  }
+
+  if (now - e.bootMs >= RADAR_SILENT_MS) e.radarBootDone = true;
+  e.radarSilent = e.radarBootDone && !in.radarEverActive && e.radarEnabled;
+
+  e.needsCalibration = !in.gasUserCalibrated;
+  e.calibrating = in.calibrating;
+}
+
+// ------------------------------------------------------------------
 void engineInit(Engine& e, bool placeHome, bool autoParkOn, uint32_t nowMs) {
   e = Engine{};
   e.gasEnabled = true;
@@ -111,6 +132,7 @@ void engineInit(Engine& e, bool placeHome, bool autoParkOn, uint32_t nowMs) {
   e.placeHome = placeHome;
   e.autoParkOn = autoParkOn;
   e.lastTickMs = nowMs;
+  e.bootMs = nowMs;
 }
 
 void engineTick(Engine& e, const EngineInput& in) {
@@ -127,6 +149,7 @@ void engineTick(Engine& e, const EngineInput& in) {
   e.gas = evalGas(e, in);
   updatePerson(e, in.present, now, dt);
   e.alarm = decideAlarm(e, in.present);
+  updateSensorHealth(e, in);
 
   // Nối lại: chế độ đỗ tự động chỉ thoát khi không có báo động nào
   if (e.connected && e.autoParked && e.alarm == ALARM_NONE) leavePark(e);
