@@ -7,7 +7,7 @@ struct XeAnToanApp: App {
     @State private var monitor: VehicleMonitor
 
     init() {
-        let monitor = VehicleMonitor()
+        let monitor = VehicleMonitor(history: .live())
         _monitor = State(initialValue: monitor)
         AppDelegate.monitor = monitor
     }
