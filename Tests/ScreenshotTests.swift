@@ -47,6 +47,11 @@ final class ScreenshotTests: XCTestCase {
 
         show(NavigationStack { ContactsView() }.environment(contacts))
         try await capture("4_contacts")
+
+        let principle = VehicleMonitor(link: SimulatedLink(scenario: .forgottenPerson))
+        principle.start()
+        show(PrincipleView().environment(principle))
+        try await capture("5_principle")
     }
 
     private func capture(_ name: String) async throws {
