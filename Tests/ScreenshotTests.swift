@@ -30,6 +30,11 @@ final class ScreenshotTests: XCTestCase {
         monitor.runScenario(.gasRising)  // nạp lịch sử mẫu của kịch bản, chỉ vào nguồn mô phỏng
         show(HistoryView().environment(monitor))
         try await capture("2_history")
+
+        let principle = VehicleMonitor(link: SimulatedLink(scenario: .forgottenPerson))
+        principle.start()
+        show(PrincipleView().environment(principle))
+        try await capture("3_principle")
     }
 
     private func capture(_ name: String) async throws {
