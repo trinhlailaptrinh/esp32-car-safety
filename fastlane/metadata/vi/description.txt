@@ -1,1 +1,9 @@
-TODO mô tả app: vấn đề, tính năng chính, ai nên dùng.
+Xe An Toàn là ứng dụng đi kèm dự án STEM của học sinh: một bộ ESP32 với cảm biến khí MQ9 và radar 24 GHz, lắp trên xe hoặc trong nhà.
+
+• Phát hiện người bị bỏ quên trên xe: radar nhận ra cả nhịp thở của người đang ngủ yên. Khi bạn rời xe và điện thoại mất Bluetooth, app nhắc bạn kiểm tra hàng ghế sau.
+• Cảnh báo khí độc: ước lượng nồng độ CO và khí cháy (gas), báo theo hai mức cảnh báo và nguy hiểm.
+• Màn báo động toàn màn hình: còi, rung, giọng đọc tiếng Việt, hướng dẫn từng bước, gọi nhanh 115, 114 và người thân.
+• Lịch sử số đo và sự kiện, lưu ngay trên điện thoại.
+• Chế độ Mô phỏng để trình bày khi không có mạch, và màn Nguyên lý giải thích cách cảm biến hoạt động.
+
+Lưu ý: số ppm chỉ là ước lượng của cảm biến giáo dục, không thay thế thiết bị báo CO đạt chuẩn. Ngoài tầm Bluetooth, điện thoại không nhận được cảnh báo; còi trên mạch là lớp báo động cuối cùng. Không có máy chủ, dữ liệu chỉ nằm trên điện thoại của bạn.

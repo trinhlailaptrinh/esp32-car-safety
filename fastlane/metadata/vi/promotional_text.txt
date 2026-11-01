@@ -1,1 +1,1 @@
-TODO một câu quảng bá
+Nhận cảnh báo từ bộ ESP32 trên xe: khí CO, gas rò rỉ, và trẻ em còn bị bỏ quên khi bạn đã rời xe.
