@@ -58,6 +58,16 @@ final class ScreenshotTests: XCTestCase {
 
         show(NavigationStack { CalibrationView(monitor: monitor) }.environment(monitor))
         try await capture("7_calibration")
+
+        // Bước nối của Bắt đầu lần đầu: chưa nối gì và không dò, hiện mã ghép đôi
+        let unpaired = VehicleMonitor(link: NoDeviceLink())
+        let onboarding = OnboardingFlow(monitor: unpaired, contacts: contacts, permissions: FakePermissions(),
+                                        defaults: defaults)
+        await onboarding.perform(.proceed)
+        await onboarding.perform(.askPermissions)
+        await onboarding.perform(.proceed)
+        show(OnboardingView(flow: onboarding).environment(unpaired).environment(contacts))
+        try await capture("8_onboarding")
     }
 
     private func capture(_ name: String) async throws {

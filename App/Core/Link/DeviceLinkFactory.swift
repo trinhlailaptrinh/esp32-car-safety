@@ -26,9 +26,13 @@ enum DeviceLinkFactory {
         arguments.contains("-mockDevice") || environment["MOCK_DEVICE"] == "1"
     }
 
+    /// Người dùng chọn mô phỏng thì lần mở sau vẫn mô phỏng, không dò mạch mà họ chưa có.
+    static let simulationChosenKey = "device.simulationChosen"
+
     static func make(arguments: [String] = ProcessInfo.processInfo.arguments,
-                     environment: [String: String] = ProcessInfo.processInfo.environment) -> any DeviceLink {
-        wantsSimulation(arguments: arguments, environment: environment)
+                     environment: [String: String] = ProcessInfo.processInfo.environment,
+                     simulationChosen: Bool = false) -> any DeviceLink {
+        simulationChosen || wantsSimulation(arguments: arguments, environment: environment)
             ? SimulatedLink() : BluetoothLink(central: CoreBluetoothCentral())
     }
 }

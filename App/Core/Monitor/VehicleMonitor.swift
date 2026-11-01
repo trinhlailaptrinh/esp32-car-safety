@@ -56,6 +56,8 @@ final class VehicleMonitor {
     }
 
     let historyFeed: HistoryFeed
+    /// `OnboardingFlow` đặt để quay lại bước nối.
+    @ObservationIgnored var onDeviceForgotten: (() -> Void)?
 
     private var link: any DeviceLink
     private let services: MonitorServices
@@ -126,6 +128,14 @@ final class VehicleMonitor {
         switchLink(to: realLink())
     }
 
+    /// Dò lại từ đầu, kể cả khi link vẫn đang dò: `retryConnection` chỉ chạy lúc đã ngắt.
+    func searchForDevice() {
+        guard started, !isSimulated else { return connectDevice() }
+        link.stop()
+        link.start()
+        connection = link.connection  // Không để màn nối thấy lý do ngắt cũ trong lúc chờ luồng
+    }
+
     /// Ngắt như người dùng chủ động (không nhắc rời xe), rồi quên mạch đã nhớ.
     func forgetDevice() {
         stop()
@@ -133,6 +143,7 @@ final class VehicleMonitor {
         status = nil
         alerts.reset()
         connection = .disconnected("Đã quên thiết bị. Bấm Nối thiết bị để dò lại.")
+        onDeviceForgotten?()
     }
 
     func readLog() async throws -> EventLog {
@@ -169,7 +180,9 @@ final class VehicleMonitor {
         scenario = (new as? SimulatedLink)?.scenario
         status = nil
         alerts.reset()
+        deviceDefaults.set(new.isSimulated, forKey: DeviceLinkFactory.simulationChosenKey)
         start()
+        connection = new.connection
     }
 
     private func listen() {

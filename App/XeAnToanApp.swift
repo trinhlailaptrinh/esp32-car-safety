@@ -5,20 +5,28 @@ import UserNotifications
 struct XeAnToanApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var monitor: VehicleMonitor
-    @State private var contacts = EmergencyContacts(defaults: .standard)
+    @State private var contacts: EmergencyContacts
+    @State private var onboarding: OnboardingFlow
 
     init() {
-        let monitor = VehicleMonitor(history: .live())
+        let defaults = UserDefaults.standard
+        let info = ProcessInfo.processInfo
+        let link = DeviceLinkFactory.make(simulationChosen: defaults.bool(forKey: DeviceLinkFactory.simulationChosenKey))
+        let monitor = VehicleMonitor(link: link, history: .live())
+        let contacts = EmergencyContacts(defaults: defaults)
         _monitor = State(initialValue: monitor)
+        _contacts = State(initialValue: contacts)
+        _onboarding = State(initialValue: OnboardingFlow(
+            monitor: monitor, contacts: contacts, permissions: SystemPermissions(), defaults: defaults,
+            skip: DeviceLinkFactory.wantsSimulation(arguments: info.arguments, environment: info.environment)))
         AppDelegate.monitor = monitor
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
+            AppRootView(onboarding: onboarding)
                 .environment(monitor)
                 .environment(contacts)
-                .onAppear { monitor.start() }
         }
     }
 }
