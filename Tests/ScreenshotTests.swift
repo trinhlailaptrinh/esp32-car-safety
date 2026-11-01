@@ -52,6 +52,12 @@ final class ScreenshotTests: XCTestCase {
         principle.start()
         show(PrincipleView().environment(principle))
         try await capture("5_principle")
+
+        show(DeviceView().environment(monitor).environment(contacts))
+        try await capture("6_device")
+
+        show(NavigationStack { CalibrationView(monitor: monitor) }.environment(monitor))
+        try await capture("7_calibration")
     }
 
     private func capture(_ name: String) async throws {

@@ -22,6 +22,16 @@ struct MonitorView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(Theme.Palette.text)
+                if let notice = summary.sensorOffNotice {
+                    Label(notice, systemImage: "exclamationmark.triangle")
+                        .symbolVariant(Theme.symbolVariant)
+                        .font(Theme.body())
+                        .foregroundStyle(Theme.Palette.text)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .themeCard()
+                        .accessibilityIdentifier("sensor-off-notice")
+                }
                 readings(summary.reading)
                 lamps(summary.lamps)
             }
