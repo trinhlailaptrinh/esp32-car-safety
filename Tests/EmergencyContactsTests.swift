@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import App
 
@@ -151,5 +152,55 @@ final class EmergencyContactsTests: XCTestCase {
         for result in [EmergencyContacts.AddResult.full, .duplicate, .invalidPhone] {
             XCTAssertNotNil(result.message)
         }
+    }
+
+    // MARK: - Màn Người thân, đọc như VoiceOver và UI test
+
+    func testEmptyScreenExposesEachLineSeparately() async throws {
+        let labels = try await accessibilityLabels(of: store())
+        for line in ["0/3", "3 chỗ còn trống", "Chưa thêm ai.", "Còn trống", "Thêm người thân"] {
+            XCTAssertTrue(labels.contains(line), "thiếu \"\(line)\" trong \(labels)")
+        }
+    }
+
+    func testSavedPersonStillShowsAfterRestart() async throws {
+        store().add(name: "Mẹ", phone: "0901 000 001")
+        let labels = try await accessibilityLabels(of: store())
+        for line in ["1/3", "Mẹ", "0901 000 001"] {
+            XCTAssertTrue(labels.contains(line), "thiếu \"\(line)\" trong \(labels)")
+        }
+    }
+
+    private func accessibilityLabels(of contacts: EmergencyContacts) async throws -> [String] {
+        // SwiftUI chỉ dựng cây trợ năng khi có công nghệ trợ năng bật; chỉ test mới gọi hàm này
+        let library = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib", RTLD_NOW))
+        let symbol = try XCTUnwrap(dlsym(library, "_AXSSetAutomationEnabled"))
+        typealias SetEnabled = @convention(c) (Int32) -> Void
+        unsafeBitCast(symbol, to: SetEnabled.self)(1)
+        defer { unsafeBitCast(symbol, to: SetEnabled.self)(0) }
+
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(
+            rootView: NavigationStack { ContactsView() }.environment(contacts))
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        return Self.labels(in: window)
+    }
+
+    private static func labels(in object: NSObject) -> [String] {
+        if object.isAccessibilityElement { return [object.accessibilityLabel ?? ""] }
+        if let elements = object.accessibilityElements as? [NSObject] {
+            return elements.flatMap(labels(in:))
+        }
+        let count = object.accessibilityElementCount()
+        if count != NSNotFound, count > 0 {
+            return (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject }.flatMap(labels(in:))
+        }
+        return (object as? UIView)?.subviews.flatMap(labels(in:)) ?? []
     }
 }

@@ -69,7 +69,7 @@ struct ContactsView: View {
         }
         .frame(width: Theme.minTapSize * 5, height: Theme.minTapSize * 5)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private var emptyNote: some View {
@@ -137,21 +137,21 @@ struct ContactsView: View {
             }
         }
         .padding(.bottom, contacts.contacts.isEmpty ? Theme.spacing / 2 : 0)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     private var addButton: some View {
         let isFull = contacts.remaining == 0
+        let title = isFull ? "Đã đủ \(EmergencyContacts.maxCount) người" : "Thêm người thân"
+        let detail = isFull ? "xoá một người để thêm người khác"
+            : contacts.contacts.isEmpty ? "mở danh bạ" : "còn \(contacts.remaining) chỗ"
         return Button {
             message = nil
             showsPicker = true
         } label: {
             VStack(spacing: 0) {
-                Label(isFull ? "Đã đủ \(EmergencyContacts.maxCount) người" : "Thêm người thân",
-                      systemImage: isFull ? "checkmark" : "plus")
-                Text(isFull ? "xoá một người để thêm người khác"
-                        : contacts.contacts.isEmpty ? "mở danh bạ" : "còn \(contacts.remaining) chỗ")
-                    .font(Theme.body(.caption))
+                Label(title, systemImage: isFull ? "checkmark" : "plus")
+                Text(detail).font(Theme.body(.caption))
             }
             .padding(.vertical, Theme.spacing / 3)
         }
@@ -160,6 +160,8 @@ struct ContactsView: View {
         .opacity(isFull ? 0.5 : 1)
         .padding(.horizontal, Theme.spacing)
         .padding(.bottom, Theme.spacing / 2)
+        .accessibilityLabel(title)
+        .accessibilityValue(detail)
         .accessibilityIdentifier("contacts-add")
     }
 }
