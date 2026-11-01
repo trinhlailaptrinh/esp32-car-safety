@@ -40,6 +40,20 @@ final class VehicleMonitorTests: XCTestCase {
         XCTFail("điều kiện không đạt", file: file, line: line)
     }
 
+    func testReconnectInSimulationLeavesTheDisconnectedScenario() async {
+        let link = SimulatedLink(scenario: .disconnected, sleeper: nil)
+        let monitor = makeMonitor(link)
+        monitor.start()
+        await waitUntil { monitor.status != nil }
+        link.advance(seconds: 120)
+        await waitUntil { if case .disconnected = monitor.connection { true } else { false } }
+
+        monitor.reconnect()
+
+        await waitUntil { monitor.connection == .connected && monitor.status != nil }
+        XCTAssertEqual(monitor.scenario, .normal)
+    }
+
     func testMonitorFollowsLinkStatusAndConnection() async {
         let link = SimulatedLink(scenario: .disconnected, sleeper: nil)
         let monitor = makeMonitor(link)
