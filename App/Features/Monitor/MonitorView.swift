@@ -32,8 +32,8 @@ struct MonitorView: View {
         .sensoryFeedback(.warning, trigger: summary.tone) { _, tone in tone == .warning || tone == .danger }
     }
 
-    private func readings(_ reading: MonitorReading) -> some View {
-        let values: (String, String, String) = switch reading {
+    private func readings(_ current: MonitorReading) -> some View {
+        let values: (String, String, String) = switch current {
         case .live(let co, let gas): ("\(co)", "\(gas)", "ppm ước lượng")
         case .stale(let co, let gas, let note): ("\(co)", "\(gas)", "ppm ước lượng · \(note)")
         case .unavailable(let text): (text, text, "ppm ước lượng")
