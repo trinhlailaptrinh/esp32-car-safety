@@ -26,6 +26,10 @@ final class ScreenshotTests: XCTestCase {
         monitor.start()
         show(RootTabView().environment(monitor))
         try await capture("1_home")
+
+        monitor.runScenario(.gasRising)  // nạp lịch sử mẫu của kịch bản, chỉ vào nguồn mô phỏng
+        show(HistoryView().environment(monitor))
+        try await capture("2_history")
     }
 
     private func capture(_ name: String) async throws {
