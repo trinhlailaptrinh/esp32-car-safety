@@ -55,6 +55,8 @@ final class VehicleMonitor {
         }
     }
 
+    let historyFeed: HistoryFeed
+
     private var link: any DeviceLink
     private let services: MonitorServices
     private let alerts: AlertCoordinator
@@ -63,9 +65,12 @@ final class VehicleMonitor {
     private var connectionTask: Task<Void, Never>?
     private var started = false
 
-    init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live()) {
+    /// Mặc định kho trong bộ nhớ để test và ảnh chụp không đụng đĩa; chỉ `XeAnToanApp` truyền `.live()`.
+    init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live(),
+         history: HistoryStore = .inMemory()) {
         self.link = link
         self.services = services
+        historyFeed = HistoryFeed(store: history)
         alerts = AlertCoordinator(sound: services.sound, notifications: services.notifications)
         reminder = LeftVehicleReminder(notifications: services.notifications)
         connection = link.connection
@@ -113,11 +118,21 @@ final class VehicleMonitor {
         self.scenario = scenario
         alerts.reset()
         status = nil
+        historyFeed.scenarioStarted(scenario)
         simulated.run(scenario)
+    }
+
+    /// Nút Thử lại của màn Lịch sử.
+    func retryHistory() {
+        historyFeed.store.retry()
+        let link = link
+        let latest = status
+        Task { await historyFeed.retryLog(from: link, latest: latest) }
     }
 
     private func switchLink(to new: any DeviceLink) {
         stop()
+        historyFeed.linkSwitched()
         link = new
         isSimulated = new.isSimulated
         scenario = (new as? SimulatedLink)?.scenario
@@ -144,12 +159,17 @@ final class VehicleMonitor {
         // Hai luồng giao riêng nên khung cuối có thể chưa tới `status`: hỏi thẳng link
         reminder.connectionChanged(to: new, lastStatus: link.latestStatus ?? status)
         alerts.connectionChanged(to: new)
+        historyFeed.connectionChanged(new, simulated: link.isSimulated)
     }
 
     private func apply(_ s: DeviceStatus) {
         status = s
         lastUpdate = .now
         alerts.update(s)
+        // Sau báo động: lỗi hay chậm ở kho lịch sử không được ảnh hưởng tới giám sát
+        let link = link
+        let now = Date.now
+        Task { await historyFeed.received(s, from: link, at: now) }
     }
 
     // MARK: - Lệnh điều khiển

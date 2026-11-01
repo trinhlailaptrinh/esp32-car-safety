@@ -8,7 +8,7 @@ struct XeAnToanApp: App {
     @State private var contacts = EmergencyContacts(defaults: .standard)
 
     init() {
-        let monitor = VehicleMonitor()
+        let monitor = VehicleMonitor(history: .live())
         _monitor = State(initialValue: monitor)
         AppDelegate.monitor = monitor
     }

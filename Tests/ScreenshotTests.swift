@@ -35,14 +35,18 @@ final class ScreenshotTests: XCTestCase {
         show(RootTabView().environment(monitor).environment(contacts))
         try await capture("1_home")
 
+        monitor.runScenario(.gasRising)  // nạp lịch sử mẫu của kịch bản, chỉ vào nguồn mô phỏng
+        show(HistoryView().environment(monitor))
+        try await capture("2_history")
+
         var critical = DeviceStatus.sample(alarm: .critical, placeHome: false)
         critical.coPpm = 240
         critical.flammablePpm = 900
         show(AlarmScreen(status: critical).environment(monitor).environment(contacts))
-        try await capture("2_alarm")
+        try await capture("3_alarm")
 
         show(NavigationStack { ContactsView() }.environment(contacts))
-        try await capture("3_contacts")
+        try await capture("4_contacts")
     }
 
     private func capture(_ name: String) async throws {
