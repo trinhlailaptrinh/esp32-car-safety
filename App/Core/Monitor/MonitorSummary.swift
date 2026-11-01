@@ -60,6 +60,8 @@ nonisolated struct MonitorSummary: Equatable, Sendable {
     let action: MonitorAction
     let needsAcknowledge: Bool
     let showsSimulationLabel: Bool
+    /// Cảnh báo liên tục khi người dùng tắt cảm biến, kể cả lúc báo động hay hiệu chuẩn che dòng chính.
+    let sensorOffNotice: String?
 
     init(status: DeviceStatus?, connection: LinkConnection, isSimulated: Bool, lastUpdate: Date?,
          calendar: Calendar = .current) {
@@ -74,12 +76,24 @@ nonisolated struct MonitorSummary: Equatable, Sendable {
         lamps = Self.lamps(live: live, status: status, connection: connection)
         needsAcknowledge = live?.needsAcknowledge ?? false
         showsSimulationLabel = isSimulated
+        sensorOffNotice = live.flatMap(Self.sensorOffNotice)
         switch state {
         case .noDevice: action = .connectDevice
         case .linkLost: action = .retry
         default:
             if let live, !live.placeHome { action = .parkSwitch(isOn: live.parked) } else { action = .none }
         }
+    }
+
+    private static func sensorOffNotice(_ s: DeviceStatus) -> String? {
+        let what: String
+        switch (s.gasOn, s.radarOn) {
+        case (true, true): return nil
+        case (false, false): what = "Cảm biến khí và radar đang tắt"
+        case (false, true): what = "Cảm biến khí đang tắt"
+        case (true, false): what = "Radar đang tắt"
+        }
+        return "\(what), sẽ không báo động phần đó. Thiết bị tự bật lại khi khởi động lại."
     }
 
     private static func isWarming(_ s: DeviceStatus) -> Bool { s.gasOn && (s.warmupSec > 0 || !s.gasValid) }

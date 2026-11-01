@@ -64,11 +64,18 @@ final class VehicleMonitor {
     private var statusTask: Task<Void, Never>?
     private var connectionTask: Task<Void, Never>?
     private var started = false
+    private let realLink: () -> any DeviceLink
+    private let deviceDefaults: UserDefaults
 
     /// Mặc định kho trong bộ nhớ để test và ảnh chụp không đụng đĩa; chỉ `XeAnToanApp` truyền `.live()`.
+    /// `realLink` dựng bản Bluetooth thật khi rời Mô phỏng; `deviceDefaults` là nơi nhớ mạch đã nối.
     init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live(),
-         history: HistoryStore = .inMemory()) {
+         history: HistoryStore = .inMemory(),
+         realLink: @escaping () -> any DeviceLink = { BluetoothLink(central: CoreBluetoothCentral()) },
+         deviceDefaults: UserDefaults = .standard) {
         self.link = link
+        self.realLink = realLink
+        self.deviceDefaults = deviceDefaults
         self.services = services
         historyFeed = HistoryFeed(store: history)
         alerts = AlertCoordinator(sound: services.sound, notifications: services.notifications)
@@ -111,6 +118,30 @@ final class VehicleMonitor {
     func useSimulation() {
         guard !isSimulated else { return }
         switchLink(to: SimulatedLink())
+    }
+
+    /// Rời Mô phỏng, hoặc nối lại sau khi đã quên thiết bị.
+    func connectDevice() {
+        if !isSimulated, started { return retryConnection() }
+        switchLink(to: realLink())
+    }
+
+    /// Ngắt như người dùng chủ động (không nhắc rời xe), rồi quên mạch đã nhớ.
+    func forgetDevice() {
+        stop()
+        BluetoothLink.forgetRememberedDevice(defaults: deviceDefaults)
+        status = nil
+        alerts.reset()
+        connection = .disconnected("Đã quên thiết bị. Bấm Nối thiết bị để dò lại.")
+    }
+
+    func readLog() async throws -> EventLog {
+        try await link.readLog()
+    }
+
+    /// Gửi một lệnh và chờ mạch nhận, cho luồng cần biết kết quả (hiệu chuẩn).
+    func perform(_ command: DeviceCommand) async throws {
+        try await link.send(command)
     }
 
     func runScenario(_ scenario: SimulatedScenario) {

@@ -61,6 +61,11 @@ final class BluetoothLink: DeviceLink {
         set { defaults.set(newValue?.uuidString, forKey: Self.deviceKey) }
     }
 
+    /// Quên mạch đã nhớ: lần nối sau dò lại từ đầu. Ghép đôi trong iOS phải xoá ở Cài đặt.
+    static func forgetRememberedDevice(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: deviceKey)
+    }
+
     init(central: any BLECentral,
          defaults: UserDefaults = .standard,
          now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
