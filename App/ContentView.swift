@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
     @State private var showSettings = false
     /// Giữ tới khi Cài đặt đóng hẳn: màn báo động không trình bày được từ view đang bị sheet che.
     @State private var settingsOnScreen = false
@@ -93,7 +93,7 @@ struct ContentView: View {
             }
             .disabled(monitor.busy)
 
-            if s.alarm != .none {
+            if s.needsAcknowledge {
                 Button { monitor.acknowledge() } label: {
                     Label(s.alarm.acknowledgeTitle, systemImage: "speaker.slash.fill")
                         .frame(maxWidth: .infinity)
@@ -149,7 +149,7 @@ struct Tile: View {
 }
 
 struct ConnectionBar: View {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
 
     var body: some View {
         HStack(spacing: 8) {
@@ -198,13 +198,12 @@ struct StatusBanner: View {
         default: (.red.opacity(0.2), .red, "light.beacon.max.fill")
         }
         VStack(spacing: 6) {
-            Label(status.warmupSec > 0 && status.gasOn ? "Đang làm nóng cảm biến (\(status.warmupSec) s)" : status.alarm.title,
+            Label(status.warmupSec > 0 && status.gasOn ? "Đang làm nóng cảm biến (\(status.warmupSec) s)" : status.alarmHeadline,
                   systemImage: status.warmupSec > 0 && status.alarm == .none ? "hourglass" : icon)
                 .font(.title3.bold())
             if status.alarm != .none {
-                Text(status.alarm.advice).font(.subheadline).multilineTextAlignment(.center)
+                Text(status.alarmDetail).font(.subheadline).multilineTextAlignment(.center)
             }
-            if status.silenced { Text("(đã tắt tiếng)").font(.caption) }
         }
         .foregroundStyle(fg)
         .padding()
@@ -214,7 +213,7 @@ struct StatusBanner: View {
 }
 
 struct NotConnectedHelp: View {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
 
     var body: some View {
         Card {
@@ -247,7 +246,7 @@ struct FirmwareUpdateHelp: View {
 
 /// Trình bày màn báo động từ view đang ở trên cùng, để nó chiếm được màn hình cả khi Cài đặt đang mở.
 private struct AlarmCover: ViewModifier {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
     let allowed: Bool
 
     func body(content: Content) -> some View {
@@ -259,7 +258,7 @@ private struct AlarmCover: ViewModifier {
 
 /// Màn hình báo động toàn màn hình, tài xế phải bấm xác nhận.
 struct AlarmScreen: View {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
     let status: DeviceStatus
     @State private var pulse = false
 
@@ -277,6 +276,11 @@ struct AlarmScreen: View {
                     .font(.system(size: 96))
                 Text(status.alarm.title).font(.largeTitle.bold()).multilineTextAlignment(.center)
                 Text(status.alarm.advice).font(.title3).multilineTextAlignment(.center)
+                if let notice = monitor.linkLostNotice {
+                    Label(notice, systemImage: "antenna.radiowaves.left.and.right.slash")
+                        .font(.headline)
+                        .accessibilityIdentifier("alarm-link-lost")
+                }
                 if status.gasOn && status.gasValid && status.alarm != .person {
                     Text("Ước lượng: CO \(status.coPpm) ppm · Khí cháy \(status.flammablePpm) ppm")
                         .font(.headline.monospacedDigit())
@@ -296,12 +300,13 @@ struct AlarmScreen: View {
             .foregroundStyle(.white)
             .padding(24)
         }
+        .accessibilityIdentifier("alarm-screen")
         .onAppear { pulse = true }
     }
 }
 
 struct SettingsView: View {
-    @Environment(CarMonitor.self) private var monitor
+    @Environment(VehicleMonitor.self) private var monitor
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {

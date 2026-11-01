@@ -4,10 +4,10 @@ import UserNotifications
 @main
 struct XeAnToanApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
-    @State private var monitor: CarMonitor
+    @State private var monitor: VehicleMonitor
 
     init() {
-        let monitor = CarMonitor()
+        let monitor = VehicleMonitor()
         _monitor = State(initialValue: monitor)
         AppDelegate.monitor = monitor
     }
@@ -23,7 +23,7 @@ struct XeAnToanApp: App {
 
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     /// App đặt trước khi iOS gọi `didFinishLaunching`.
-    static var monitor: CarMonitor?
+    static var monitor: VehicleMonitor?
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -34,9 +34,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    // Hiện thông báo cả khi đang mở app
-    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async
+    // Hiện thông báo cả khi đang mở app, trừ báo động: màn báo động và còi trong app đã lo
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {
-        [.banner, .sound, .list]
+        AlertNotification.showsBanner(id: notification.request.identifier) ? [.banner, .sound, .list] : [.list]
     }
 }

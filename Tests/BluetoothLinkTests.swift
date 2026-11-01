@@ -634,7 +634,7 @@ final class BluetoothLinkTests: XCTestCase {
     }
 
     func testInfoPlistDeclaresBackgroundBluetooth() throws {
-        let info = try XCTUnwrap(Bundle(for: CarMonitor.self).infoDictionary)
+        let info = try XCTUnwrap(Bundle(for: VehicleMonitor.self).infoDictionary)
         XCTAssertEqual(info["UIBackgroundModes"] as? [String], ["bluetooth-central"])
         let reason = try XCTUnwrap(info["NSBluetoothAlwaysUsageDescription"] as? String)
         XCTAssertFalse(reason.isEmpty)
