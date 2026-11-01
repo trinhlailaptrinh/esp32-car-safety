@@ -14,7 +14,7 @@ struct XeAnToanApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootTabView()
                 .environment(monitor)
                 .onAppear { monitor.start() }
         }
