@@ -22,9 +22,8 @@ final class ScreenshotTests: XCTestCase {
             window.rootViewController = UIHostingController(rootView: view)
         }
 
-        let monitor = VehicleMonitor()
+        let monitor = VehicleMonitor(link: SimulatedLink())  // như chạy `-mockDevice`
         monitor.start()
-        monitor.useSimulation()
         show(RootTabView().environment(monitor))
         try await capture("1_home")
     }
