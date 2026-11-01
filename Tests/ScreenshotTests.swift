@@ -26,6 +26,11 @@ final class ScreenshotTests: XCTestCase {
         monitor.start()
         show(RootTabView().environment(monitor))
         try await capture("1_home")
+
+        let principle = VehicleMonitor(link: SimulatedLink(scenario: .forgottenPerson))
+        principle.start()
+        show(PrincipleView().environment(principle))
+        try await capture("2_principle")
     }
 
     private func capture(_ name: String) async throws {
