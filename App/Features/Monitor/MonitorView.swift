@@ -79,8 +79,8 @@ struct MonitorView: View {
 
     @ViewBuilder private func actions(_ summary: MonitorSummary) -> some View {
         VStack(spacing: Theme.spacing / 2) {
-            if summary.needsAcknowledge, let alarm = monitor.status?.alarm {
-                Button(alarm.acknowledgeTitle) { monitor.acknowledge() }.buttonStyle(PrimaryButtonStyle())
+            if summary.needsAcknowledge, let book = monitor.status?.playbook {
+                Button(book.acknowledgeTitle) { monitor.acknowledge() }.buttonStyle(PrimaryButtonStyle())
             }
             switch summary.action {
             case .none: EmptyView()

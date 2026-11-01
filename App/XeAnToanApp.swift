@@ -5,6 +5,7 @@ import UserNotifications
 struct XeAnToanApp: App {
     @UIApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var monitor: VehicleMonitor
+    @State private var contacts = EmergencyContacts(defaults: .standard)
 
     init() {
         let monitor = VehicleMonitor(history: .live())
@@ -16,6 +17,7 @@ struct XeAnToanApp: App {
         WindowGroup {
             RootTabView()
                 .environment(monitor)
+                .environment(contacts)
                 .onAppear { monitor.start() }
         }
     }

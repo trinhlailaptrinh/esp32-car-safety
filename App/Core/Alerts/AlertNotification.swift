@@ -22,21 +22,25 @@ nonisolated struct AlertNotification: Equatable, Sendable {
     /// Số giây chờ, `nil` là gửi ngay.
     var delay: TimeInterval?
 
-    static func alarm(_ alarm: AlarmType) -> AlertNotification {
-        AlertNotification(id: alarmId, title: "🚨 " + alarm.title, body: alarm.advice,
-                          sound: .siren, timeSensitive: true, delay: nil)
+    static func alarm(_ alarm: AlarmType, atHome: Bool = false) -> AlertNotification {
+        let book = AlarmPlaybook.make(alarm, atHome: atHome)
+        return AlertNotification(id: alarmId, title: "🚨 " + (book?.title ?? alarm.title), body: book?.summary ?? alarm.advice,
+                                 sound: .siren, timeSensitive: true, delay: nil)
     }
 
     /// Mạch không còn gửi số đo, nên app không biết báo động đã hết hay chưa.
-    static func linkLostDuringAlarm(_ alarm: AlarmType) -> AlertNotification {
-        AlertNotification(id: alarmId, title: "🚨 Mất kết nối khi đang báo động",
-                          body: "\(alarm.title). Chưa biết đã hết nguy hiểm hay chưa. \(alarm.advice)",
-                          sound: .siren, timeSensitive: true, delay: nil)
+    static func linkLostDuringAlarm(_ alarm: AlarmType, atHome: Bool = false) -> AlertNotification {
+        let book = AlarmPlaybook.make(alarm, atHome: atHome)
+        let title = book?.title ?? alarm.title, summary = book?.summary ?? alarm.advice
+        return AlertNotification(id: alarmId, title: "🚨 Mất kết nối khi đang báo động",
+                                 body: "\(title). Chưa biết đã hết nguy hiểm hay chưa. \(summary)",
+                                 sound: .siren, timeSensitive: true, delay: nil)
     }
 
+    /// Chỉ gửi khi thiết bị lắp trong nhà: ở xe đã có nhắc rời xe.
     static let linkLost = AlertNotification(
-        id: connectionId, title: "Mất kết nối với xe",
-        body: "Không nhận được dữ liệu từ xe. Hãy lại gần xe và kiểm tra nguồn của mạch.",
+        id: connectionId, title: "Mất kết nối với thiết bị",
+        body: "Không nhận được dữ liệu từ thiết bị. Hãy lại gần thiết bị và kiểm tra nguồn của mạch.",
         sound: .standard, timeSensitive: false, delay: nil)
 
     /// Thông báo đang báo động thì màn báo động đã chiếm màn hình và còi đang kêu: khi mở app chỉ lưu vào danh sách.

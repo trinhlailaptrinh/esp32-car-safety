@@ -40,8 +40,13 @@ nonisolated struct DeviceStatus: Equatable, Sendable {
 
     /// Đã tắt tiếng thì không còn gì để xác nhận, màn chính không được giống màn báo động.
     var needsAcknowledge: Bool { alarm != .none && !silenced }
-    var alarmHeadline: String { silenced ? "\(alarm.title) (đã tắt tiếng)" : alarm.title }
-    var alarmDetail: String { silenced ? "Còi đã tắt. \(alarm.advice)" : alarm.advice }
+    var playbook: AlarmPlaybook? { AlarmPlaybook.make(alarm, atHome: placeHome) }
+    var alarmTitle: String { playbook?.title ?? alarm.title }
+    var alarmHeadline: String { silenced ? "\(alarmTitle) (đã tắt tiếng)" : alarmTitle }
+    var alarmDetail: String {
+        let advice = playbook?.summary ?? alarm.advice
+        return silenced ? "Còi đã tắt. \(advice)" : advice
+    }
 
     /// Câu cảnh báo khi một cảm biến không canh được. Lỗi nói trước vì người dùng không tự gây ra.
     var sensorWarning: String? {

@@ -40,6 +40,9 @@ struct DeviceView: View {
                     }
                 }
                 Section {
+                    NavigationLink("Người thân") { ContactsView() }
+                }
+                Section {
                     Toggle("Đọc cảnh báo bằng giọng nói", isOn: $m.voiceEnabled)
                 } footer: {
                     Text("Ứng dụng giữ màn hình luôn sáng để không bỏ lỡ cảnh báo. Hãy đặt điện thoại trên giá đỡ và cắm sạc.")

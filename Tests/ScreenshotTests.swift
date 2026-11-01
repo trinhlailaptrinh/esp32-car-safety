@@ -24,17 +24,34 @@ final class ScreenshotTests: XCTestCase {
 
         let monitor = VehicleMonitor(link: SimulatedLink())  // như chạy `-mockDevice`
         monitor.start()
-        show(RootTabView().environment(monitor))
+        // Bộ nhớ riêng để ảnh chụp không đụng danh sách thật, và có sẵn dữ liệu mẫu
+        let suite = "screenshots.contacts"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defaults.removePersistentDomain(forName: suite)
+        let contacts = EmergencyContacts(defaults: defaults)
+        contacts.add(name: "Mẹ", phone: "0900 000 001")
+        contacts.add(name: "Bố", phone: "0900 000 002")
+
+        show(RootTabView().environment(monitor).environment(contacts))
         try await capture("1_home")
 
         monitor.runScenario(.gasRising)  // nạp lịch sử mẫu của kịch bản, chỉ vào nguồn mô phỏng
         show(HistoryView().environment(monitor))
         try await capture("2_history")
 
+        var critical = DeviceStatus.sample(alarm: .critical, placeHome: false)
+        critical.coPpm = 240
+        critical.flammablePpm = 900
+        show(AlarmScreen(status: critical).environment(monitor).environment(contacts))
+        try await capture("3_alarm")
+
+        show(NavigationStack { ContactsView() }.environment(contacts))
+        try await capture("4_contacts")
+
         let principle = VehicleMonitor(link: SimulatedLink(scenario: .forgottenPerson))
         principle.start()
         show(PrincipleView().environment(principle))
-        try await capture("3_principle")
+        try await capture("5_principle")
     }
 
     private func capture(_ name: String) async throws {
