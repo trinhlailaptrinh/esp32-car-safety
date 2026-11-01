@@ -156,15 +156,23 @@ final class VehicleMonitor {
 
     /// Tắt tiếng còi (khí độc) hoặc xác nhận đã kiểm tra xe (người bị bỏ quên).
     func acknowledge() {
+        let commands = AlarmPlaybook.acknowledgeCommands(for: status)
         alerts.acknowledge()
-        send(.acknowledge)
+        send(commands)
     }
 
     func send(_ command: DeviceCommand) {
+        send([command])
+    }
+
+    /// Gửi lần lượt, lệnh trước lỗi thì bỏ các lệnh sau.
+    private func send(_ commands: [DeviceCommand]) {
         let link = link
         busy = true
         Task {
-            do { try await link.send(command) } catch { errorMessage = "Không gửi được lệnh tới xe." }
+            do {
+                for command in commands { try await link.send(command) }
+            } catch { errorMessage = "Không gửi được lệnh tới \(status?.placeHome == true ? "thiết bị" : "xe")." }
             busy = false
         }
     }

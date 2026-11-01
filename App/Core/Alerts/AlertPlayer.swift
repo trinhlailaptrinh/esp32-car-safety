@@ -4,8 +4,13 @@ import AVFoundation
 /// Phần `AlertCoordinator` điều khiển.
 protocol AlarmSounding: AnyObject {
     var voiceEnabled: Bool { get set }
-    func play(_ alarm: AlarmType)
+    /// `atHome`: lời đọc theo nơi lắp thiết bị.
+    func play(_ alarm: AlarmType, atHome: Bool)
     func stop()
+}
+
+extension AlarmSounding {
+    func play(_ alarm: AlarmType) { play(alarm, atHome: false) }
 }
 
 /// Bọc AVAudioPlayer để test không phát tiếng thật.
@@ -46,13 +51,14 @@ final class AlertPlayer: AlarmSounding {
         self.sleep = sleep
     }
 
-    func play(_ alarm: AlarmType) {
+    func play(_ alarm: AlarmType, atHome: Bool) {
         stop()
         guard alarm != .none else { return }
         if let wav = SirenSound.loopWav(alarm.beepPattern) { siren.startLoop(wav: wav) }
+        let speech = AlarmPlaybook.make(alarm, atHome: atHome)?.speech ?? alarm.speech
         repeatTask = Task { [weak self, sleep] in
             while !Task.isCancelled {
-                self?.remind(alarm)
+                self?.remind(speech)
                 do { try await sleep(Self.repeatInterval) } catch { return }
             }
         }
@@ -65,9 +71,9 @@ final class AlertPlayer: AlarmSounding {
         voice.stop()
     }
 
-    private func remind(_ alarm: AlarmType) {
+    private func remind(_ speech: String) {
         vibrate()
-        if voiceEnabled && !alarm.speech.isEmpty { voice.speak(alarm.speech) }
+        if voiceEnabled && !speech.isEmpty { voice.speak(speech) }
     }
 }
 

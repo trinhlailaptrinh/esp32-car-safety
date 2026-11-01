@@ -125,7 +125,8 @@ nonisolated struct MonitorSummary: Equatable, Sendable {
                     "Bộ thiết bị đang dùng phiên bản khác với app nên app không đọc số đo của nó. "
                         + "Hãy nạp lại firmware mới nhất cho mạch.")
         case .alarm(let alarm):
-            return (alarm.title.uppercased(), status?.alarmHeadline ?? alarm.title, status?.alarmDetail ?? alarm.advice)
+            return ((status?.alarmTitle ?? alarm.title).uppercased(), status?.alarmHeadline ?? alarm.title,
+                    status?.alarmDetail ?? alarm.advice)
         case .sensorFault:
             return ("CẢM BIẾN LỖI", "Cảm biến cần kiểm tra.", warning)
         case .calibrating:

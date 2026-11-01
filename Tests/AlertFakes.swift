@@ -16,11 +16,13 @@ final class FakeNotifications: NotificationScheduling {
 final class FakeSound: AlarmSounding {
     var voiceEnabled = true
     private(set) var played: [AlarmType] = []
+    private(set) var playedAtHome: [Bool] = []
     private(set) var stops = 0
     private(set) var isPlaying = false
 
-    func play(_ alarm: AlarmType) {
+    func play(_ alarm: AlarmType, atHome: Bool) {
         played.append(alarm)
+        playedAtHome.append(atHome)
         isPlaying = true
     }
 

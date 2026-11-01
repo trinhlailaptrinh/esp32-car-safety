@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Khung bốn tab; màn báo động phủ lên mọi tab.
+/// Khung bốn tab; màn báo động nằm ở cửa sổ riêng phía trên, xem `AlarmWindowController`.
 struct RootTabView: View {
     @Environment(VehicleMonitor.self) private var monitor
+    @Environment(EmergencyContacts.self) private var contacts
 
     var body: some View {
         TabView {
@@ -12,9 +13,7 @@ struct RootTabView: View {
             DeviceView().tabItem { Label("Thiết bị", systemImage: "cpu") }
         }
         .tint(Theme.Palette.accent)
-        .fullScreenCover(isPresented: .constant(monitor.showsAlarmScreen)) {
-            if let s = monitor.status { AlarmScreen(status: s) }
-        }
+        .background(AlarmWindowAnchor(monitor: monitor, contacts: contacts))
         .alert("Lỗi", isPresented: Binding(get: { monitor.errorMessage != nil },
                                            set: { if !$0 { monitor.errorMessage = nil } })) {
             Button("OK", role: .cancel) {}

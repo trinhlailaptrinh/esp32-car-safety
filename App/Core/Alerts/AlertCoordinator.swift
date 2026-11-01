@@ -30,7 +30,8 @@ final class AlertCoordinator {
 
     /// Dòng ghi trên màn báo động khi không còn số đo mới.
     var linkLostNotice: String? {
-        linkLost && alarm != .none ? "Mất kết nối với xe. Đây là số đo cuối, nguy hiểm có thể vẫn còn." : nil
+        guard linkLost && alarm != .none else { return nil }
+        return "Mất kết nối với \(placeHome ? "thiết bị" : "xe"). Đây là số đo cuối, nguy hiểm có thể vẫn còn."
     }
 
     func update(_ status: DeviceStatus) {
@@ -40,7 +41,7 @@ final class AlertCoordinator {
         dismissedWhileLost = false
 
         let target: AlarmType = status.silenced ? .none : status.alarm
-        if target > notified { notifications.schedule(.alarm(target)) }
+        if target > notified { notifications.schedule(.alarm(target, atHome: placeHome)) }
         notified = target
         setSounding(target)
     }
@@ -54,7 +55,7 @@ final class AlertCoordinator {
             linkLost = true
             // Không dừng còi, không đổi `alarm`: mất kết nối không có nghĩa là hết nguy hiểm.
             if alarm != .none {
-                notifications.schedule(.linkLostDuringAlarm(alarm))
+                notifications.schedule(.linkLostDuringAlarm(alarm, atHome: placeHome))
             } else if placeHome {
                 // Ở xe đã có nhắc rời xe sau 15 giây
                 notifications.schedule(.linkLost)
@@ -85,6 +86,6 @@ final class AlertCoordinator {
     private func setSounding(_ target: AlarmType) {
         guard target != sounding else { return }
         sounding = target
-        if target == .none { sound.stop() } else { sound.play(target) }
+        if target == .none { sound.stop() } else { sound.play(target, atHome: placeHome) }
     }
 }
