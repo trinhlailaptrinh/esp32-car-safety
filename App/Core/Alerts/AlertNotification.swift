@@ -43,6 +43,12 @@ nonisolated struct AlertNotification: Equatable, Sendable {
         body: "Không nhận được dữ liệu từ thiết bị. Hãy lại gần thiết bị và kiểm tra nguồn của mạch.",
         sound: .standard, timeSensitive: false, delay: nil)
 
+    /// Không báo được cho người thân sau nhiều lần thử: người dùng phải tự gọi.
+    static let relativeAlertFailed = AlertNotification(
+        id: "relative-alert-failed", title: "Chưa báo được cho người thân",
+        body: "Hãy tự gọi cho người thân hoặc số khẩn cấp ngay, và kiểm tra xe.",
+        sound: .standard, timeSensitive: true, delay: nil)
+
     /// Thông báo đang báo động thì màn báo động đã chiếm màn hình và còi đang kêu: khi mở app chỉ lưu vào danh sách.
     /// Thông báo khác vẫn hiện như bình thường.
     static func showsBanner(id: String) -> Bool { id != alarmId }

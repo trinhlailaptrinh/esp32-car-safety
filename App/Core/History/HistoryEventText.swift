@@ -18,6 +18,11 @@ nonisolated struct HistoryEntry: Equatable, Identifiable, Sendable {
 nonisolated enum HistoryAppEvent {
     static let linkLost = 1001
     static let linkRestored = 1002
+    /// Báo người thân: `arg` = số Telegram, `value` = số Zalo.
+    static let relativesAlerted = 1003
+    /// Báo người thân lỗi: `arg` = `RelativeFailure.rawValue`.
+    static let relativesFailed = 1004
+    static let relativesSimulated = 1005
 }
 
 /// Dấu hình dạng trên dòng thời gian: sự kiện phân biệt bằng hình và chữ, không bằng màu.
@@ -33,6 +38,8 @@ nonisolated enum HistoryEventMark: Equatable, Sendable {
              Int(LogEventType.sensorToggled.rawValue): self = .service
         case Int(LogEventType.sensorFault.rawValue): self = .fault
         case HistoryAppEvent.linkLost, HistoryAppEvent.linkRestored: self = .link
+        case HistoryAppEvent.relativesAlerted, HistoryAppEvent.relativesFailed,
+             HistoryAppEvent.relativesSimulated: self = .service
         default: self = .unknown
         }
     }
@@ -43,6 +50,10 @@ nonisolated enum HistoryEventText {
         switch code {
         case HistoryAppEvent.linkLost: return "Mất kết nối"
         case HistoryAppEvent.linkRestored: return "Nối lại thiết bị"
+        case HistoryAppEvent.relativesAlerted: return "Đã báo người thân"
+        case HistoryAppEvent.relativesSimulated: return "Đã báo (mô phỏng)"
+        case HistoryAppEvent.relativesFailed:
+            return "Không gửi được: " + (RelativeFailure(rawValue: arg) ?? .other).text
         default: break
         }
         guard let raw = UInt8(exactly: code), let type = LogEventType(rawValue: raw) else {
@@ -67,6 +78,7 @@ nonisolated enum HistoryEventText {
     static func detail(code: Int, arg: Int, value: Int) -> String? {
         switch code {
         case Int(LogEventType.alarmChanged.rawValue): "\(value) ppm"
+        case HistoryAppEvent.relativesAlerted: "Telegram: \(arg), Zalo: \(value)"
         case HistoryAppEvent.linkRestored: value > 0 ? "\(value) sự kiện" : nil
         default: nil
         }

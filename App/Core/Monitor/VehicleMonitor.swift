@@ -69,6 +69,8 @@ final class VehicleMonitor {
     private let realLink: () -> any DeviceLink
     private let deviceDefaults: UserDefaults
     let parking: ParkingLocator?
+    /// Báo người thân (mục 20); `nil` khi test hay ảnh chụp không cần.
+    let relativeAlerts: RelativeAlertCoordinator?
     /// Đang nối thật; bỏ cờ khi người dùng tự ngắt nên lần mất kết nối đó không ghi vị trí đỗ.
     private var wasConnected = false
 
@@ -77,8 +79,10 @@ final class VehicleMonitor {
     init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live(),
          history: HistoryStore = .inMemory(),
          realLink: @escaping () -> any DeviceLink = { BluetoothLink(central: CoreBluetoothCentral()) },
-         deviceDefaults: UserDefaults = .standard, parking: ParkingLocator? = nil) {
+         deviceDefaults: UserDefaults = .standard, parking: ParkingLocator? = nil,
+         relativeAlerts: RelativeAlertCoordinator? = nil) {
         self.parking = parking
+        self.relativeAlerts = relativeAlerts
         self.link = link
         self.realLink = realLink
         self.deviceDefaults = deviceDefaults
@@ -102,6 +106,7 @@ final class VehicleMonitor {
         // Để màn hình luôn sáng khi điện thoại đặt trên giá đỡ trong xe
         services.keepScreenOn(true)
         listen()
+        relativeAlerts?.startTicking()
     }
 
     /// Ngắt theo ý người dùng: không tính là rời xe.
@@ -113,6 +118,7 @@ final class VehicleMonitor {
         statusTask?.cancel()
         connectionTask?.cancel()
         link.stop()
+        relativeAlerts?.stopTicking()
         services.keepScreenOn(false)
     }
 
@@ -148,6 +154,7 @@ final class VehicleMonitor {
         BluetoothLink.forgetRememberedDevice(defaults: deviceDefaults)
         status = nil
         alerts.reset()
+        relativeAlerts?.reset()
         connection = .disconnected("Đã quên thiết bị. Bấm Nối thiết bị để dò lại.")
         onDeviceForgotten?()
     }
@@ -166,6 +173,7 @@ final class VehicleMonitor {
         self.scenario = scenario
         alerts.reset()
         status = nil
+        relativeAlerts?.reset()
         historyFeed.scenarioStarted(scenario)
         simulated.run(scenario)
     }
@@ -186,6 +194,7 @@ final class VehicleMonitor {
         scenario = (new as? SimulatedLink)?.scenario
         status = nil
         alerts.reset()
+        relativeAlerts?.reset()
         deviceDefaults.set(new.isSimulated, forKey: DeviceLinkFactory.simulationChosenKey)
         start()
         connection = new.connection
@@ -234,6 +243,7 @@ final class VehicleMonitor {
         status = s
         lastUpdate = .now
         alerts.update(s)
+        relativeAlerts?.update(s, simulated: link.isSimulated)
         // Sau báo động: lỗi hay chậm ở kho lịch sử không được ảnh hưởng tới giám sát
         let link = link
         let now = Date.now
@@ -246,6 +256,7 @@ final class VehicleMonitor {
     func acknowledge() {
         let commands = AlarmPlaybook.acknowledgeCommands(for: status)
         alerts.acknowledge()
+        relativeAlerts?.acknowledge()
         send(commands)
     }
 
