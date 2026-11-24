@@ -3,6 +3,7 @@ import SwiftUI
 /// Thêm, xoá tối đa ba người thân để gọi một chạm trên màn báo động.
 struct ContactsView: View {
     @Environment(EmergencyContacts.self) private var contacts
+    @Environment(RelativeAlertSettings.self) private var relativeAlerts: RelativeAlertSettings?
     @State private var showsPicker = false
     @State private var message: String?
 
@@ -26,6 +27,9 @@ struct ContactsView: View {
                         .foregroundStyle(Theme.Palette.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("contacts-message")
+                }
+                if let relativeAlerts {
+                    RelativeAlertSection(settings: relativeAlerts, contacts: contacts.contacts)
                 }
                 Text("Chỉ lưu trên iPhone này. Không gửi đi đâu.")
                     .font(Theme.body(.footnote))

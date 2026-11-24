@@ -7,6 +7,7 @@ struct XeAnToanApp: App {
     @State private var monitor: VehicleMonitor
     @State private var contacts: EmergencyContacts
     @State private var onboarding: OnboardingFlow
+    @State private var relativeSettings: RelativeAlertSettings
 
     init() {
         let defaults = UserDefaults.standard
@@ -23,6 +24,14 @@ struct XeAnToanApp: App {
         let monitor = VehicleMonitor(link: link, history: history, parking: parking, relativeAlerts: relativeAlerts)
         _monitor = State(initialValue: monitor)
         _contacts = State(initialValue: contacts)
+        let simulated = link.isSimulated
+            || DeviceLinkFactory.wantsSimulation(arguments: info.arguments, environment: info.environment)
+        _relativeSettings = State(initialValue: RelativeAlertSettings(
+            defaults: defaults,
+            makeNotifier: { platform, token in
+                simulated ? MockRelativeNotifier(platform: platform)
+                    : RelativeAlertSettings.liveNotifier(platform, token: token)
+            }))
         _onboarding = State(initialValue: OnboardingFlow(
             monitor: monitor, contacts: contacts, permissions: SystemPermissions(), defaults: defaults,
             skip: DeviceLinkFactory.wantsSimulation(arguments: info.arguments, environment: info.environment)))
@@ -34,6 +43,7 @@ struct XeAnToanApp: App {
             AppRootView(onboarding: onboarding)
                 .environment(monitor)
                 .environment(contacts)
+                .environment(relativeSettings)
         }
     }
 }
