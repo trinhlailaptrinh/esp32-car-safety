@@ -104,7 +104,8 @@ final class OnboardingFlowTests: XCTestCase {
     }
 
     private func waitUntil(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async {
-        let deadline = ContinuousClock.now + .seconds(3)
+        // Rộng tay: cả bộ chạy cùng UI test trên máy bận, 3 giây từng hụt dù luồng vẫn tới
+        let deadline = ContinuousClock.now + .seconds(10)
         while !condition() && ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(5))
         }
