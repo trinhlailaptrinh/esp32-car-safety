@@ -85,6 +85,18 @@ final class DemoSupportTests: XCTestCase {
         XCTAssertTrue(label.contains("ước lượng"), label)
     }
 
+    // MARK: - Về Giám sát sau khi xác nhận
+
+    func testBamXacNhanTangDemDeVeGiamSat() {
+        let monitor = VehicleMonitor(link: SimulatedLink(scenario: .gasDanger, sleeper: nil),
+                                     services: MonitorServices(notifications: FakeNotifications(), sound: FakeSound(),
+                                                               keepScreenOn: { _ in }, installSounds: {}))
+        XCTAssertEqual(monitor.acknowledgeCount, 0)
+        monitor.acknowledge()
+        monitor.acknowledge()
+        XCTAssertEqual(monitor.acknowledgeCount, 2, "Mỗi lần bấm phải báo để khung tab về Giám sát")
+    }
+
     func testNhanManBaoDongKhongSoDoVanCoMuc() {
         let status = DeviceStatus.sample(alarm: .person)
         let label = AlarmScreen.spokenLabel(book: status.playbook, status: status)

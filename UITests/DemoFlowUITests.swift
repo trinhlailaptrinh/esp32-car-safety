@@ -1,118 +1,156 @@
 import XCTest
 
-/// Kịch bản demo trọn vẹn trên bản Mô phỏng. Thời gian được rút ngắn bằng `-mockTimeScale`.
+/// Kịch bản demo trọn vẹn trên bản Mô phỏng. Thời gian được rút ngắn bằng `-mockTimeScale`
+/// vừa phải (XCUITest chờ app rảnh giữa các bước nên tỉ lệ quá lớn sẽ lỡ mất cửa sổ đếm ngược).
 final class DemoFlowUITests: XCTestCase {
     private var app: XCUIApplication!
 
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-mockDevice", "-mockTimeScale", "20", "-mockRelative"]
     }
 
-    private func pickScenario(_ title: String) {
+    private func launch(scale: Int) {
+        app.launchArguments = ["-mockDevice", "-mockTimeScale", "\(scale)", "-mockRelative"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Giám sát"].waitForExistence(timeout: 20), "App không vào màn chính")
+    }
+
+    private func anything(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    private func text(containing words: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+    }
+
+    private func openScenarioPicker() {
         app.tabBars.buttons["Thiết bị"].tap()
         let picker = app.buttons["scenario-picker"].firstMatch
         XCTAssertTrue(picker.waitForExistence(timeout: 10), "Không thấy ô chọn kịch bản")
         picker.tap()
+    }
+
+    private func pickScenario(_ title: String) {
+        openScenarioPicker()
         let option = app.buttons[title].firstMatch
         XCTAssertTrue(option.waitForExistence(timeout: 5), "Không thấy kịch bản \(title)")
         option.tap()
     }
 
-    /// Bật Báo người thân (đồng ý + công tắc) với người thân giả đã gieo sẵn.
+    /// Nút xác nhận trên màn báo động (cửa sổ riêng phủ trên mọi thứ).
+    private func waitForAlarm(_ title: String, timeout: TimeInterval) -> XCUIElement {
+        let ack = app.buttons["alarm-acknowledge"].firstMatch
+        XCTAssertTrue(ack.waitForExistence(timeout: timeout), "Màn báo động không hiện")
+        XCTAssertEqual(ack.label, title)
+        return ack
+    }
+
+    private func assertBackOnMonitor(_ file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertFalse(app.buttons["alarm-acknowledge"].waitForExistence(timeout: 2),
+                       "Màn báo động vẫn còn", file: file, line: line)
+        XCTAssertTrue(app.tabBars.buttons["Giám sát"].isSelected, "Không về tab Giám sát", file: file, line: line)
+        XCTAssertTrue(anything("monitor-dial").waitForExistence(timeout: 10), file: file, line: line)
+    }
+
+    /// Bật Báo người thân (học cách dùng + đồng ý) với người thân giả đã gieo sẵn.
     private func enableRelativeAlert() {
         app.tabBars.buttons["Thiết bị"].tap()
         let link = app.buttons["Người thân"].firstMatch
-        XCTAssertTrue(link.waitForExistence(timeout: 10))
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "Không thấy mục Người thân")
         link.tap()
         let learn = app.buttons["relative-learn"].firstMatch
-        if learn.waitForExistence(timeout: 5) {
-            app.swipeUp()
-            learn.tap()
-            let name = app.textFields["Tên của bạn"]
-            if name.waitForExistence(timeout: 5) {
-                name.tap()
-                name.typeText("Bạn thử")
-            }
-            let consent = app.buttons["relative-consent"].firstMatch
-            XCTAssertTrue(consent.waitForExistence(timeout: 5))
-            consent.tap()
+        XCTAssertTrue(learn.waitForExistence(timeout: 10), "Không thấy nút bật Báo người thân")
+        if !learn.isHittable { app.swipeUp() }
+        learn.tap()
+        let name = app.textFields["Tên của bạn"]
+        if name.waitForExistence(timeout: 5) {
+            name.tap()
+            name.typeText("Bạn thử")
         }
+        let consent = app.buttons["relative-consent"].firstMatch
+        XCTAssertTrue(consent.waitForExistence(timeout: 5), "Không thấy nút đồng ý")
+        consent.tap()
     }
 
+    // MARK: - Demo chính
+
+    /// Giám sát → bật đỗ xe → báo người → xác nhận → khí nguy hiểm → tắt tiếng → Lịch sử → Nguyên lý.
     func testKichBanDemoTronVen() {
-        app.launch()
-        XCTAssertTrue(app.otherElements["monitor-dial"].waitForExistence(timeout: 15)
-                      || app.staticTexts.matching(identifier: "monitor-dial").firstMatch.exists
-                      || app.descendants(matching: .any)["monitor-dial"].waitForExistence(timeout: 5),
-                      "Màn Giám sát không hiện mặt đồng hồ")
+        launch(scale: 5)
+        let dial = anything("monitor-dial")
+        XCTAssertTrue(dial.waitForExistence(timeout: 15), "Màn Giám sát không hiện mặt đồng hồ")
+        XCTAssertTrue(dial.label.contains("ppm"), "Nhãn VoiceOver đồng hồ thiếu số đo: \(dial.label)")
 
-        // Bật đỗ xe rồi chờ tới khi báo người
+        // Bật đỗ xe trên Giám sát
         let park = app.switches["park-switch"].firstMatch
-        XCTAssertTrue(park.waitForExistence(timeout: 10))
+        XCTAssertTrue(park.waitForExistence(timeout: 10), "Không thấy công tắc Đỗ xe")
         park.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let parked = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: park)
+        XCTAssertEqual(XCTWaiter.wait(for: [parked], timeout: 10), .completed, "Đỗ xe không bật")
 
-        // Khí nguy hiểm: màn báo động hiện kể cả khi đang mở sheet/tab khác
+        // Người bị bỏ quên: chờ hết thời gian ân hạn rồi báo người
+        pickScenario("Người bị bỏ quên")
+        let checked = waitForAlarm("Đã kiểm tra xe", timeout: 60)
+        let alarmDial = anything("alarm-dial")
+        XCTAssertTrue(alarmDial.exists)
+        XCTAssertTrue(alarmDial.label.hasPrefix("Báo động:"), "Nhãn VoiceOver màn báo động: \(alarmDial.label)")
+        checked.tap()
+        assertBackOnMonitor()
+
+        // Khí nguy hiểm → Tắt tiếng 5 phút → về Giám sát, thấy đã tắt tiếng
         pickScenario("Khí nguy hiểm")
-        let alarm = app.descendants(matching: .any)["alarm-screen"]
-        XCTAssertTrue(alarm.waitForExistence(timeout: 20), "Màn báo động không hiện")
-        let dial = app.descendants(matching: .any)["alarm-dial"]
-        XCTAssertTrue(dial.waitForExistence(timeout: 5))
-        XCTAssertTrue(dial.label.contains("ppm"), "Nhãn VoiceOver thiếu số đo: \(dial.label)")
-        XCTAssertTrue(dial.label.contains("Báo động"), "Nhãn VoiceOver thiếu mức báo động: \(dial.label)")
-
-        // Tắt tiếng 5 phút: về Giám sát, thấy trạng thái đã tắt tiếng
-        let ack = app.buttons["alarm-acknowledge"].firstMatch
-        XCTAssertTrue(ack.waitForExistence(timeout: 5))
-        XCTAssertTrue(ack.label.contains("Tắt tiếng"), "Nút: \(ack.label)")
-        ack.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["monitor-dial"].waitForExistence(timeout: 10))
-        XCTAssertFalse(alarm.exists, "Màn báo động vẫn còn sau khi tắt tiếng")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] 'tắt tiếng'")).firstMatch
-                        .waitForExistence(timeout: 5), "Không thấy trạng thái đã tắt tiếng")
+        let mute = waitForAlarm("Tắt tiếng 5 phút", timeout: 30)
+        XCTAssertTrue(anything("alarm-dial").label.contains("ppm"), "Nhãn VoiceOver thiếu số đo")
+        mute.tap()
+        assertBackOnMonitor()
+        XCTAssertTrue(text(containing: "đã tắt tiếng").waitForExistence(timeout: 10), "Không thấy trạng thái đã tắt tiếng")
 
         // Lịch sử có sự kiện
         app.tabBars.buttons["Lịch sử"].tap()
-        XCTAssertTrue(app.staticTexts["Sự kiện"].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.descendants(matching: .any)["history-no-events"].exists,
-                       "Lịch sử không có sự kiện nào")
+        XCTAssertTrue(app.staticTexts["Sự kiện"].waitForExistence(timeout: 10), "Không thấy mục Sự kiện")
+        XCTAssertFalse(anything("history-no-events").exists, "Lịch sử không có sự kiện nào")
 
         // Nguyên lý
         app.tabBars.buttons["Nguyên lý"].tap()
-        XCTAssertTrue(app.navigationBars["Nguyên lý"].waitForExistence(timeout: 5)
-                      || app.staticTexts["Nguyên lý"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Nguyên lý"].waitForExistence(timeout: 10), "Không mở được Nguyên lý")
     }
 
-    func testBaoNguoiThanDemCuocHetGioVaHuy() {
-        app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Thiết bị"].waitForExistence(timeout: 15))
+    /// Báo động phải phủ lên trên cả lớp đang mở (menu chọn kịch bản), bấm tắt tiếng thì về Giám sát.
+    func testKhiNguyHiemPhuLenLopDangMoVaTatTiengVeGiamSat() {
+        launch(scale: 1)
+        pickScenario("Khí nguy hiểm")
+        openScenarioPicker() // mở lại menu, báo động tới sau ~3 giây khi menu đang mở
+        let mute = waitForAlarm("Tắt tiếng 5 phút", timeout: 30)
+        XCTAssertTrue(mute.isHittable, "Nút trên màn báo động bị lớp đang mở che")
+        mute.tap()
+        assertBackOnMonitor()
+        XCTAssertTrue(text(containing: "đã tắt tiếng").waitForExistence(timeout: 10), "Không thấy trạng thái đã tắt tiếng")
+    }
+
+    // MARK: - Báo người thân (mục 20–21)
+
+    func testBaoNguoiThanDemNguocHetGioThiDaBaoMoPhong() {
+        launch(scale: 4) // đếm ngược 60 giây còn 15 giây
         enableRelativeAlert()
 
-        // Nguy cấp → đếm ngược → hết giờ "Đã báo (mô phỏng)"
         pickScenario("Nguy cấp")
-        let countdown = app.descendants(matching: .any)["relative-countdown"]
-        XCTAssertTrue(countdown.waitForExistence(timeout: 20), "Không thấy đếm ngược Báo người thân")
-        let result = app.descendants(matching: .any)["relative-result"]
-        XCTAssertTrue(result.waitForExistence(timeout: 20), "Hết giờ mà không có kết quả")
-        XCTAssertTrue(result.label.contains("Đã báo (mô phỏng)"), "Kết quả: \(result.label)")
+        XCTAssertTrue(app.buttons["relative-cancel"].waitForExistence(timeout: 30), "Không thấy nút Huỷ báo người thân")
+        XCTAssertTrue(text(containing: "Sẽ báo người thân sau").exists, "Không thấy đếm ngược Báo người thân")
+        XCTAssertTrue(text(containing: "Đã báo (mô phỏng)").waitForExistence(timeout: 60),
+                      "Hết giờ mà không thấy Đã báo (mô phỏng)")
+        XCTAssertFalse(app.buttons["relative-cancel"].exists, "Nút Huỷ vẫn còn sau khi đã báo")
     }
 
     func testHuyBaoNguoiThanThiKhongGui() {
-        app.launchArguments = ["-mockDevice", "-mockTimeScale", "4", "-mockRelative"]
-        app.launch()
-        XCTAssertTrue(app.tabBars.buttons["Thiết bị"].waitForExistence(timeout: 15))
+        launch(scale: 4)
         enableRelativeAlert()
 
         pickScenario("Nguy cấp")
         let cancel = app.buttons["relative-cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 20), "Không thấy nút Huỷ báo người thân")
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30), "Không thấy nút Huỷ báo người thân")
         cancel.tap()
-        XCTAssertFalse(app.descendants(matching: .any)["relative-countdown"].waitForExistence(timeout: 2),
+        XCTAssertFalse(text(containing: "Sẽ báo người thân sau").waitForExistence(timeout: 2),
                        "Đếm ngược vẫn chạy sau khi huỷ")
-        let result = app.descendants(matching: .any)["relative-result"]
-        if result.waitForExistence(timeout: 20) {
-            XCTAssertFalse(result.label.contains("Đã báo (mô phỏng)"), "Đã gửi dù đã huỷ: \(result.label)")
-        }
+        // Quá thời điểm lẽ ra đã gửi (15 giây) mà vẫn không có "Đã báo".
+        XCTAssertFalse(text(containing: "Đã báo (mô phỏng)").waitForExistence(timeout: 20), "Đã gửi dù đã huỷ")
     }
 }

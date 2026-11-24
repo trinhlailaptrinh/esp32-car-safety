@@ -8,7 +8,7 @@ struct RelativeCountdownView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.spacing / 2) {
             if coordinator.countdownStart != nil {
-                TimelineView(.periodic(from: .now, by: coordinator.countdownDelay < RelativeAlertCoordinator.delay ? 0.25 : 1)) { context in
+                TimelineView(.periodic(from: .now, by: 1)) { context in
                     if let text = coordinator.countdownText(at: context.date) {
                         Label(text, systemImage: "bell.badge")
                             .font(Theme.numeric(.headline))
