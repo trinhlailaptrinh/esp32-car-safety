@@ -147,6 +147,13 @@ final class HistoryStore {
         save()
     }
 
+    /// Sự kiện do app tự sinh có kèm tham số (báo người thân).
+    func addAppEvent(code: Int, arg: Int = 0, value: Int = 0, at now: Date, simulated: Bool) {
+        insertEvent(key: UUID().uuidString, at: now, code: code, arg: arg, value: value,
+                    fromDeviceLog: false, simulated: simulated)
+        save()
+    }
+
     /// Thay toàn bộ dữ liệu mô phỏng bằng lịch sử mẫu của kịch bản. Dữ liệu thật không bị đụng tới.
     func seedSimulated(_ scenario: SimulatedScenario, now: Date) {
         guard let context else { return }
