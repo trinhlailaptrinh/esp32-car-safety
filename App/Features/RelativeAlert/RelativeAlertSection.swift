@@ -49,6 +49,7 @@ struct RelativeAlertSection: View {
                                                      set: { settings.setEnabled($0) }))
                 .font(Theme.body(.headline))
                 .frame(minHeight: Theme.minTapSize)
+                .accessibilityIdentifier("relative-switch")
         } else {
             NavigationLink {
                 RelativeExplainView(settings: settings)

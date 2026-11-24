@@ -84,6 +84,8 @@ final class RelativeAlertCoordinator {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var deliveries: [Task<Void, Never>] = []
 
+    /// Thời gian đếm ngược của bản này: 60 giây, chỉ ngắn lại khi chạy mô phỏng với `-mockTimeScale`.
+    let countdownDelay: TimeInterval
     @ObservationIgnored private let isEnabled: () -> Bool
     @ObservationIgnored private let recipients: () -> [RelativeRecipient]
     @ObservationIgnored private let notifier: (RelativeMessage.Platform) -> (any RelativeNotifier)?
@@ -110,7 +112,9 @@ final class RelativeAlertCoordinator {
          background: any BackgroundTasking,
          record: @escaping (RelativeAlertOutcome, Date, Bool) -> Void,
          now: @escaping () -> Date = { .now },
-         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }) {
+         sleep: @escaping @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+         countdownDelay: TimeInterval = 60) {
+        self.countdownDelay = countdownDelay
         self.isEnabled = isEnabled
         self.recipients = recipients
         self.notifier = notifier
@@ -130,7 +134,7 @@ final class RelativeAlertCoordinator {
     /// Số giây còn lại trước khi gửi; `nil` khi không đếm.
     func secondsRemaining(at time: Date) -> Int? {
         guard let start = countdownStart else { return nil }
-        return max(0, Int((Self.delay - time.timeIntervalSince(start)).rounded(.up)))
+        return max(0, Int((countdownDelay - time.timeIntervalSince(start)).rounded(.up)))
     }
 
     /// "Sẽ báo người thân sau 0:45" cho màn báo động.
@@ -172,7 +176,7 @@ final class RelativeAlertCoordinator {
 
     /// Gọi lại bất cứ lúc nào (khung mới, đồng hồ giao diện) để đếm ngược chạy tới hết.
     func tick() {
-        guard let start = countdownStart, now().timeIntervalSince(start) >= Self.delay else { return }
+        guard let start = countdownStart, now().timeIntervalSince(start) >= countdownDelay else { return }
         fire(level: pendingLevel)
     }
 

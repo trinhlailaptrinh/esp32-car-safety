@@ -97,6 +97,7 @@ struct MonitorView: View {
             case .parkSwitch(let isOn):
                 Toggle("Đỗ xe", isOn: Binding(get: { isOn }, set: { monitor.send(.setParked($0)) }))
                     .font(Theme.body()).frame(minHeight: Theme.minTapSize).disabled(monitor.busy)
+                    .accessibilityIdentifier("park-switch")
             case .retry:
                 Button("Thử lại") { monitor.reconnect() }.buttonStyle(PrimaryButtonStyle())
                 simulationButton

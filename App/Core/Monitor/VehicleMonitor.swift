@@ -37,6 +37,8 @@ final class VehicleMonitor {
     /// Kịch bản đang chạy khi dùng bản Mô phỏng.
     private(set) var scenario: SimulatedScenario?
     private(set) var isSimulated: Bool
+    /// Tăng mỗi lần bấm nút xác nhận trên màn báo động; khung tab dựa vào đây để đưa về Giám sát.
+    private(set) var acknowledgeCount = 0
 
     /// Có báo động chưa tắt tiếng: màn báo động phải chiếm màn hình.
     var showsAlarmScreen: Bool { alerts.showsAlarmScreen }
@@ -254,6 +256,7 @@ final class VehicleMonitor {
 
     /// Tắt tiếng còi (khí độc) hoặc xác nhận đã kiểm tra xe (người bị bỏ quên).
     func acknowledge() {
+        acknowledgeCount += 1
         let commands = AlarmPlaybook.acknowledgeCommands(for: status)
         alerts.acknowledge()
         relativeAlerts?.acknowledge()

@@ -175,6 +175,7 @@ struct DeviceView: View {
                     ForEach(SimulatedScenario.allCases) { Text($0.title).tag($0) }
                 }
                 .frame(minHeight: Theme.minTapSize)
+                .accessibilityIdentifier("scenario-picker")
                 Button("Chuyển sang thiết bị thật") { monitor.connectDevice() }
                     .frame(minHeight: Theme.minTapSize)
             } else {
