@@ -28,6 +28,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Xe An Toàn dùng Bluetooth để nhận số đo từ bộ ESP32, kể cả khi điện thoại khoá màn hình, và nhắc bạn kiểm tra xe khi bạn rời đi."
+        INFOPLIST_KEY_NSLocationWhenInUseUsageDescription: "Xe An Toàn dùng vị trí của bạn để gửi cho người thân nơi đỗ xe khi có báo động nguy cấp. Chỉ dùng khi bạn bật Báo người thân."
         # App không dùng mã hoá ngoài HTTPS/chuẩn của Apple: khỏi khai báo xuất khẩu mỗi lần nộp
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
         TARGETED_DEVICE_FAMILY: "1"

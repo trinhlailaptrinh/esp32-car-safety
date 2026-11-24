@@ -68,13 +68,17 @@ final class VehicleMonitor {
     private var started = false
     private let realLink: () -> any DeviceLink
     private let deviceDefaults: UserDefaults
+    let parking: ParkingLocator?
+    /// Đang nối thật; bỏ cờ khi người dùng tự ngắt nên lần mất kết nối đó không ghi vị trí đỗ.
+    private var wasConnected = false
 
     /// Mặc định kho trong bộ nhớ để test và ảnh chụp không đụng đĩa; chỉ `XeAnToanApp` truyền `.live()`.
     /// `realLink` dựng bản Bluetooth thật khi rời Mô phỏng; `deviceDefaults` là nơi nhớ mạch đã nối.
     init(link: any DeviceLink = DeviceLinkFactory.make(), services: MonitorServices = .live(),
          history: HistoryStore = .inMemory(),
          realLink: @escaping () -> any DeviceLink = { BluetoothLink(central: CoreBluetoothCentral()) },
-         deviceDefaults: UserDefaults = .standard) {
+         deviceDefaults: UserDefaults = .standard, parking: ParkingLocator? = nil) {
+        self.parking = parking
         self.link = link
         self.realLink = realLink
         self.deviceDefaults = deviceDefaults
@@ -103,6 +107,8 @@ final class VehicleMonitor {
     /// Ngắt theo ý người dùng: không tính là rời xe.
     func stop() {
         started = false
+        wasConnected = false
+        parking?.linkChanged(connected: false)
         reminder.userDisconnected()
         statusTask?.cancel()
         connectionTask?.cancel()
@@ -199,11 +205,29 @@ final class VehicleMonitor {
 
     private func apply(_ new: LinkConnection) {
         connection = new
+        trackParking(new)
         if new == .needsFirmwareUpdate { status = nil }
         // Hai luồng giao riêng nên khung cuối có thể chưa tới `status`: hỏi thẳng link
         reminder.connectionChanged(to: new, lastStatus: link.latestStatus ?? status)
         alerts.connectionChanged(to: new)
         historyFeed.connectionChanged(new, simulated: link.isSimulated)
+    }
+
+    private func trackParking(_ new: LinkConnection) {
+        switch new {
+        case .connected:
+            wasConnected = true
+            parking?.linkChanged(connected: true)
+        case .needsFirmwareUpdate:
+            wasConnected = false
+        case .connecting, .signalLost, .disconnected:
+            parking?.linkChanged(connected: false)
+            guard wasConnected else { return }
+            wasConnected = false
+            let last = link.latestStatus ?? status
+            guard let parking else { return }
+            Task { await parking.recordParking(lastStatus: last) }
+        }
     }
 
     private func apply(_ s: DeviceStatus) {
