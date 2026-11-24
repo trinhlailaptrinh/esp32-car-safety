@@ -29,18 +29,37 @@ final class DemoFlowUITests: XCTestCase {
         picker.tap()
     }
 
-    private func pickScenario(_ title: String) {
-        openScenarioPicker()
-        let option = app.buttons[title].firstMatch
-        XCTAssertTrue(option.waitForExistence(timeout: 5), "Không thấy kịch bản \(title)")
-        option.tap()
+    /// Chọn kịch bản rồi kiểm ô chọn đã đổi sang kịch bản đó; menu nuốt mất lần bấm thì chọn lại một lần.
+    private func pickScenario(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let picker = app.buttons["scenario-picker"].firstMatch
+        let chosen = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in
+                picker.exists && ((picker.value as? String)?.contains(title) == true || picker.label.contains(title))
+            }, object: nil)
+        for attempt in 1...2 {
+            openScenarioPicker()
+            let option = app.buttons[title].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 5), "Không thấy kịch bản \(title)", file: file, line: line)
+            option.tap()
+            if XCTWaiter.wait(for: [chosen], timeout: 5) == .completed { return }
+            if attempt == 2 {
+                XCTFail("Ô chọn không đổi sang \(title): \(picker.label) / \(String(describing: picker.value))",
+                        file: file, line: line)
+            }
+        }
     }
 
     /// Nút xác nhận trên màn báo động (cửa sổ riêng phủ trên mọi thứ).
-    private func waitForAlarm(_ title: String, timeout: TimeInterval) -> XCUIElement {
+    /// Lỗi ghi ở dòng gọi kèm các chữ đang thấy trên màn để biết app đang ở đâu.
+    private func waitForAlarm(_ title: String, timeout: TimeInterval,
+                              file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let ack = app.buttons["alarm-acknowledge"].firstMatch
-        XCTAssertTrue(ack.waitForExistence(timeout: timeout), "Màn báo động không hiện")
-        XCTAssertEqual(ack.label, title)
+        if !ack.waitForExistence(timeout: timeout) {
+            let seen = app.staticTexts.allElementsBoundByIndex.prefix(15).map { $0.label }.joined(separator: " | ")
+            XCTFail("Màn báo động \(title) không hiện sau \(Int(timeout)) giây. Đang thấy: \(seen)",
+                    file: file, line: line)
+        }
+        XCTAssertEqual(ack.label, title, file: file, line: line)
         return ack
     }
 
@@ -89,7 +108,8 @@ final class DemoFlowUITests: XCTestCase {
 
     /// Giám sát → bật đỗ xe → báo người → xác nhận → khí nguy hiểm → tắt tiếng → Lịch sử → Nguyên lý.
     func testKichBanDemoTronVen() {
-        launch(scale: 5)
+        // Tỉ lệ 3: nhịp mô phỏng thưa hơn để XCUITest còn thấy app rảnh; báo người tới sau ~12 giây
+        launch(scale: 3)
         let dial = anything("monitor-dial")
         XCTAssertTrue(dial.waitForExistence(timeout: 15), "Màn Giám sát không hiện mặt đồng hồ")
         XCTAssertTrue(dial.label.contains("ppm"), "Nhãn VoiceOver đồng hồ thiếu số đo: \(dial.label)")
@@ -103,7 +123,7 @@ final class DemoFlowUITests: XCTestCase {
 
         // Người bị bỏ quên: chờ hết thời gian ân hạn rồi báo người
         pickScenario("Người bị bỏ quên")
-        let checked = waitForAlarm("Đã kiểm tra xe", timeout: 60)
+        let checked = waitForAlarm("Đã kiểm tra xe", timeout: 90)
         let alarmDial = anything("alarm-dial")
         XCTAssertTrue(alarmDial.exists)
         XCTAssertTrue(alarmDial.label.hasPrefix("Báo động:"), "Nhãn VoiceOver màn báo động: \(alarmDial.label)")
@@ -112,7 +132,7 @@ final class DemoFlowUITests: XCTestCase {
 
         // Khí nguy hiểm → Tắt tiếng 5 phút → về Giám sát, thấy đã tắt tiếng
         pickScenario("Khí nguy hiểm")
-        let mute = waitForAlarm("Tắt tiếng 5 phút", timeout: 30)
+        let mute = waitForAlarm("Tắt tiếng 5 phút", timeout: 60)
         XCTAssertTrue(anything("alarm-dial").label.contains("ppm"), "Nhãn VoiceOver thiếu số đo")
         mute.tap()
         assertBackOnMonitor()
