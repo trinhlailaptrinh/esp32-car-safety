@@ -12,7 +12,7 @@ Khi có nguy hiểm, còi kêu, đèn đỏ nháy và iPhone trong tầm Bluetoo
 
 > **Tình trạng thử nghiệm:** firmware bản này (Bluetooth, ghép đôi, tự đỗ xe, phát hiện cảm biến hỏng) mới được kiểm bằng test logic trên Mac và biên dịch cho ESP32, **chưa được thử trên mạch thật**. Lần nạp đầu tiên hãy làm theo [mục 3.3](#33-kiểm-tra-lần-đầu-qua-serial-monitor). README này không có số đo nào đã thử trên mạch.
 
-> **Giới hạn:** số ppm chỉ là **ước lượng**, thiết bị không thay thế máy báo CO đạt chuẩn. Ngoài tầm Bluetooth, iPhone không nhận được cảnh báo; khi đó **còi trên mạch là lớp báo động cuối**. Hệ thống không có máy chủ, không gửi SMS hay tin nhắn đi đâu.
+> **Giới hạn:** số ppm chỉ là **ước lượng**, thiết bị không thay thế máy báo CO đạt chuẩn. Ngoài tầm Bluetooth, iPhone không nhận được cảnh báo; khi đó **còi trên mạch là lớp báo động cuối**. Hệ thống không có máy chủ riêng và không gửi SMS. Mục 11 nói về báo người thân qua bot Telegram hoặc Zalo do bạn tự tạo, và các giới hạn của tính năng đó.
 
 ---
 
@@ -422,11 +422,81 @@ Sóng radar còn xuyên qua được vải và ghế nhựa.
 - MQ9 là cảm biến giáo dục, số ppm chỉ là **ước lượng**. Nó nhạy với nhiều loại khí cùng lúc và thay đổi theo nhiệt độ, độ ẩm.
   Không dùng thay cho thiết bị báo CO đạt chuẩn.
 - Datasheet MQ9 khuyên đo CO bằng cách đổi điện áp sưởi giữa 5V và 1.5V. Module bán sẵn luôn sưởi 5V, nên kết quả CO kém chính xác hơn.
-- Ngoài tầm Bluetooth, iPhone không nhận được cảnh báo. Còi trên mạch là lớp báo động cuối. Hệ thống không gửi SMS, Telegram hay dữ liệu lên mạng.
+- Ngoài tầm Bluetooth, iPhone không nhận được cảnh báo. Còi trên mạch là lớp báo động cuối. Hệ thống không gửi SMS. Mạch không có kết nối mạng; chỉ iPhone gửi tin báo người thân, và chỉ qua bot Telegram hoặc Zalo do bạn tự tạo (mục 11).
 - Mạch mất nguồn thì mọi chức năng dừng, kể cả còi. App chỉ thấy là mất kết nối.
 - Xe có thể nóng trên 60°C khi đỗ ngoài nắng. Nên đặt mạch nơi râm mát trong cabin.
 
 Tùy chọn có sẵn: tự bật chế độ đỗ xe theo chìa khóa bằng cách nối tín hiệu ACC qua opto PC817 vào GPIO13 và đặt `USE_ACC_INPUT 1` trong `CarSafety/config.h`.
+
+---
+
+## 11. Báo người thân qua bot Telegram
+
+> **Tình trạng:** tính năng này theo SPEC mục 20, 21 (bản 1.1). Các bước dưới đây chỉ dùng được khi bản app có màn **Người thân** kèm phần bot. Chi tiết kỹ thuật và giới hạn của nền tảng: [docs/BAO_NGUOI_THAN_BOT.md](docs/BAO_NGUOI_THAN_BOT.md).
+> **Zalo:** làm được qua Zalo Bot Platform (chỉ chat riêng, đợt này). Zalo đọc được tin mới không cần webhook (`getUpdates`). Chi tiết: [docs/BAO_NGUOI_THAN_BOT.md](docs/BAO_NGUOI_THAN_BOT.md) mục 2.
+
+### 11.1. Chuyện gì xảy ra khi bật
+
+Khi báo động nguy cấp còn kéo dài **60 giây** mà bạn chưa bấm "Đã kiểm tra xe" hay "Tắt tiếng 5 phút", app gọi thẳng API của bot từ iPhone và gửi tin tới người thân đã nối. Tin gồm tên bạn, loại báo động, giờ, số đo, link bản đồ và lời nhắc gọi lại. Telegram gửi thêm ghim vị trí; Zalo chỉ gửi link bản đồ trong chữ. Màn báo động có đếm ngược **"Sẽ báo người thân sau 0:45"** và nút **"Huỷ báo người thân"**.
+
+Không có máy chủ riêng. Tin đi qua máy chủ Telegram (đặt ở nước ngoài) hoặc máy chủ Zalo. Bạn phải đồng ý trước khi bật.
+
+### 11.2. Tạo bot Telegram (làm một lần, miễn phí)
+
+1. Trong Telegram, tìm **@BotFather** và mở chat.
+2. Gửi `/newbot`.
+3. Nhập **tên hiển thị** (ví dụ `Xe An Toàn Nhà Tôi`).
+4. Nhập **username** kết thúc bằng `bot` (ví dụ `xeantoan_nhatoi_bot`). Username phải duy nhất.
+5. BotFather trả về **token** dạng `123456789:AAH...`. Sao chép đầy đủ.
+6. Dán token vào màn **Người thân** trong app, mục Telegram. Ô token che chữ. App gọi `getMe` để kiểm token và hiện tên bot. Nếu báo token sai, kiểm lại từng ký tự.
+
+Token là chìa khoá điều khiển bot. Ai có token có thể gửi tin bằng tên bot của bạn. Đừng chụp ảnh màn hình, đừng gửi qua chat công khai.
+
+### 11.2b. Tạo bot Zalo (tuỳ chọn)
+
+1. Trong Zalo, tìm OA **"Zalo Bot Manager"**.
+2. Chọn **Tạo bot** → **Zalo Bot Creator**. Tên bot bắt đầu bằng "Bot".
+3. Zalo gửi **token** (dạng `12345689:abc-xyz`) về qua tin nhắn. Token không hết hạn.
+4. Dán token vào màn **Người thân** trong app, mục Zalo. App gọi `getMe` để kiểm token.
+
+Zalo Bot Platform giới hạn tin **1–2000 ký tự**, không gửi được ghim vị trí, và chỉ chat riêng (chưa có nhóm). Hạn mức tin hằng tháng và giá chưa xác minh được; nếu vượt hạn mức, app báo lỗi 429 rõ ràng.
+
+### 11.3. Nối người thân
+
+1. Trong app, chọn người thân và bấm **Nối Telegram** (hoặc **Nối Zalo**). App hiện link và mã nối dùng một lần, hết hạn sau **10 phút**. Với Telegram, app có thêm mã QR.
+2. Đưa link hoặc mã cho người thân. Người thân tự mở bot và bấm **Start** (Telegram) hoặc tự gõ mã nối (Zalo, vì Zalo không có deep link kèm tham số).
+3. Trong app, bấm **Đã nhắn**. App đọc tin mới của bot, hiện tên người vừa nhắn. Xác nhận đúng người thân cần gán.
+4. Bot trả lời người thân một câu nói rõ họ sẽ nhận cảnh báo kèm vị trí, và cách ngừng nhận (chặn bot hoặc nhắn `/stop`).
+5. Bấm **Gửi tin thử**. Người thân nhận tin thử và được mời bật thông báo cho bot. Nếu người thân chưa nhận được, họ kiểm tra lại thông báo và bật lại.
+
+Mỗi người thân có tối đa một Telegram và một Zalo. Nhóm Telegram gia đình cũng nhận được: thêm bot vào nhóm, rồi nối nhóm như một người thân. Nhóm Zalo chưa hỗ trợ trong đợt này.
+
+Người thân đã nối nhưng chưa gửi tin thử thành công sẽ hiện **"chưa xác nhận"**. Nếu 30 ngày chưa gửi tin thử thành công, màn Người thân sẽ nhắc gửi lại.
+
+### 11.4. Gỡ bot và thu hồi token
+
+Dùng khi **mất điện thoại**, **lộ token**, hoặc **không muốn báo người thân nữa**.
+
+**Gỡ khỏi app:** màn Người thân → **Gỡ bot**. App xoá token và chat_id khỏi Keychain của iPhone này.
+
+**Thu hồi token Telegram** (làm ngay khi mất máy hoặc lộ token):
+
+1. Mở **@BotFather** trong Telegram.
+2. Gửi `/token`, chọn bot cần đổi. BotFather tạo token mới; token cũ không dùng được nữa.
+3. Dán token mới vào app, hoặc xoá bot bằng `/deletebot` trong BotFather nếu không dùng nữa.
+
+**Thu hồi token Zalo** (làm ngay khi mất máy hoặc lộ token): mở **Zalo Bot Creator** → **Thiết lập** và đổi token. Token mới được gửi qua Zalo; dán token mới vào app.
+
+Sau khi thu hồi, dán token mới vào app để tiếp tục báo người thân.
+
+### 11.5. Giới hạn cần biết
+
+- **Người thân chỉ nhận được khi:** có Telegram hoặc Zalo, đã nối bot, không chặn bot, và bật thông báo cho bot.
+- **Điện thoại phải:** còn nối thiết bị qua Bluetooth và có mạng. Nếu iPhone mất Bluetooth với mạch, app không biết báo động xảy ra.
+- **Ngoài tầm Bluetooth** thì không báo được người thân. Còi trên mạch là lớp báo động cuối.
+- **Đây là lớp nhắc thêm**, không thay việc tự kiểm tra xe. Hãy luôn nhìn hàng ghế sau trước khi khoá xe.
+- Tin đi qua máy chủ Telegram (ở nước ngoài) hoặc máy chủ Zalo. Người thân nhận tin có vị trí iPhone lúc đó.
+- Không có đảm bảo gửi tức thời. Nếu gửi không được, app thử lại tối đa 3 lần trong 2 phút rồi nhắc bạn tự gọi người thân.
 
 ---
 
@@ -438,6 +508,7 @@ Tùy chọn có sẵn: tự bật chế độ đỗ xe theo chìa khóa bằng c
 ├── platformio.ini            ← môi trường esp32dev (mặc định) và web
 ├── project.yml               ← sinh App.xcodeproj bằng xcodegen
 ├── docs/GIAO_THUC_BLE.md     ← giao thức Bluetooth hai đầu
+├── docs/BAO_NGUOI_THAN_BOT.md ← API bot Telegram và Zalo, cách lấy chat_id, giới hạn tin
 ├── protocol/golden.txt       ← khung mẫu để hai đầu đối chiếu
 ├── scripts/                  ← test.sh (app), test_firmware.sh (firmware)
 ├── App/                      ← app iPhone SwiftUI
