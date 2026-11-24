@@ -12,7 +12,9 @@ struct XeAnToanApp: App {
         let defaults = UserDefaults.standard
         let info = ProcessInfo.processInfo
         let link = DeviceLinkFactory.make(simulationChosen: defaults.bool(forKey: DeviceLinkFactory.simulationChosenKey))
-        let monitor = VehicleMonitor(link: link, history: .live())
+        let monitor = VehicleMonitor(link: link, history: .live(), parking: ParkingLocator(
+            source: CoreLocationSource(), store: ParkingLocationStore(defaults: defaults),
+            isEnabled: { defaults.bool(forKey: ParkingLocator.enabledKey) }))
         let contacts = EmergencyContacts(defaults: defaults)
         _monitor = State(initialValue: monitor)
         _contacts = State(initialValue: contacts)
