@@ -38,14 +38,29 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 
 9. **Lớp thiết bị trừu tượng và bản mô phỏng**: mọi màn hình làm việc qua một giao diện `DeviceLink`, có hai bản: Bluetooth thật và **Mô phỏng**. Bản mô phỏng có các kịch bản: bình thường, khí tăng dần, khí nguy hiểm, người bị bỏ quên, nguy cấp, cảm biến hỏng, mất kết nối. Đây là cách chạy app trên Simulator, trong test, và cách demo khi không có mạch. Luôn có nhãn "Đang mô phỏng" trên màn chính, không thể nhầm với dữ liệu thật.
 10. **Bluetooth thật chạy nền**: dò và nối thiết bị, nhớ thiết bị đã ghép, tự nối lại, khôi phục trạng thái khi iOS đánh thức app (`bluetooth-central`, state restoration), phát hiện mất tín hiệu khi 5 giây không có khung trạng thái dù còn kết nối. Khung sai phiên bản hiện yêu cầu cập nhật firmware.
-11. **Nhắc khi rời xe**: nơi lắp là xe, đang nối thì mất kết nối 15 giây, không phải do người bấm ngắt: gửi thông báo khẩn "Bạn vừa rời xe? Hãy kiểm tra hàng ghế sau"; nếu khung cuối cùng cho thấy có người, thông báo nói rõ radar vừa thấy người. Hoạt động khi app ở nền và màn hình khoá. Nối lại trong 15 giây thì huỷ.
+11. **Nhắc khi rời xe**: nơi lắp là xe, đang nối thì mất kết nối 15 giây, không phải do người bấm ngắt: gửi thông báo khẩn "Bạn vừa rời xe? Hãy kiểm tra hàng ghế sau"; nếu khung cuối cùng cho thấy có người, thông báo nói rõ radar vừa thấy người. Hoạt động khi app ở nền và màn hình khoá. Nối lại trong 15 giây thì huỷ. Khi đã bật Báo người thân (mục 20), app ghi lại **vị trí đỗ xe** lúc mất kết nối (chỉ giữ vị trí gần nhất, trên máy).
 12. **Màn Giám sát (màn chính)**: một cái nhìn là biết an toàn hay không: trạng thái lớn theo màu, nồng độ CO và khí cháy kèm ngưỡng, radar có người hay không kèm khoảng cách, chế độ (đang lái, đang chờ 30 giây đếm ngược, đang canh; hoặc Trong nhà), công tắc đỗ xe, tình trạng kết nối. Khi làm nóng, hiệu chuẩn, cảm biến tắt, cảm biến lỗi, mỗi trạng thái có cách hiển thị riêng rõ ràng.
 13. **Màn báo động toàn màn hình**: tự chiếm màn hình khi có báo động, nói rõ chuyện gì đang xảy ra, số đo, và hướng dẫn từng bước theo mức: người bị bỏ quên, khí cảnh báo, khí nguy hiểm, nguy cấp. Có còi (kêu cả khi gạt nút im lặng), rung, đọc giọng tiếng Việt (tắt được), nút lớn "Đã kiểm tra xe" hoặc "Tắt tiếng 5 phút", nút gọi 115 (cấp cứu), 114 (cứu hoả) và người thân. Khi app ở nền: thông báo khẩn (time-sensitive) có tiếng còi riêng.
 14. **Lịch sử**: biểu đồ CO và khí cháy theo 1 giờ, 24 giờ, 7 ngày (Swift Charts) kèm đường ngưỡng; danh sách sự kiện có giờ, gồm cả sự kiện đọc từ nhật ký thiết bị khi nối lại. Lưu trên máy, mẫu 10 giây một lần, giữ 7 ngày.
 15. **Thiết bị**: trạng thái kết nối, phiên bản, cảm biến nào đang chạy, bật tắt từng cảm biến (tắt phải xác nhận, màn chính cảnh báo liên tục khi đang tắt), nơi lắp, tự đỗ xe, thử còi, quên thiết bị, chuyển sang mô phỏng. **Hiệu chuẩn có hướng dẫn**: nhắc ra nơi thoáng, kiểm tra đã làm nóng, chạy, báo kết quả.
-16. **Người thân**: chọn tối đa 3 người từ danh bạ bằng bộ chọn của iOS (không cần quyền danh bạ), hiện trên màn báo động để gọi một chạm.
+16. **Người thân**: chọn tối đa 3 người từ danh bạ bằng bộ chọn của iOS (không cần quyền danh bạ), hiện trên màn báo động để gọi một chạm và là người nhận tin của Báo người thân (mục 20).
 17. **Bắt đầu lần đầu**: giới thiệu ngắn, xin quyền Bluetooth và Thông báo kèm lý do, nối thiết bị (kèm chỉ dẫn nhập mã ghép đôi) hoặc chọn dùng mô phỏng, chọn nơi lắp, thêm người thân (bỏ qua được).
 18. **Nguyên lý cho buổi trình bày**: một màn giải thích bằng hình cách MQ9 đo khí, cách radar thấy nhịp thở, thuật toán chống báo nhầm, kèm số đo trực tiếp; và **giới hạn** của hệ thống nói thẳng: ppm chỉ là ước lượng, không thay thế thiết bị báo CO đạt chuẩn, phạm vi Bluetooth, xe tắt nguồn thì mạch cũng tắt nếu cấp từ ổ châm thuốc.
+
+### Báo người thân bằng tin nhắn (bản 1.1)
+
+20. **Tự gửi SMS cho người thân khi báo động nguy cấp** (mặc định tắt, bật ở màn Thiết bị hoặc Người thân):
+    - **Khi nào gửi**: báo động mức người bị bỏ quên, khí nguy hiểm hoặc nguy cấp còn kéo dài **60 giây** mà người dùng chưa bấm "Đã kiểm tra xe" hay "Tắt tiếng 5 phút". Màn báo động hiện đếm ngược "Sẽ báo người thân sau 0:45" kèm nút "Huỷ báo người thân". Mỗi đợt báo động gửi tối đa một lần; báo động lên mức cao hơn thì gửi thêm một lần. Khí cảnh báo không gửi.
+    - **Gửi cho ai**: tất cả người thân đã chọn (tối đa 3), qua máy chủ chuyển tin (mục 21), app không cần người bấm Gửi. Hoạt động khi app ở nền và màn hình khoá trong lúc iPhone còn nối thiết bị (báo động tới qua Bluetooth).
+    - **Nội dung**: tiếng Việt không dấu, vừa một tin 160 ký tự: tên người dùng (nhập khi bật tính năng), loại báo động, giờ, link bản đồ vị trí (Apple Maps, có toạ độ), lời nhắc gọi lại. Ví dụ: `Xe An Toan: radar thay NGUOI BI BO QUEN trong xe cua Lan luc 14:05. Vi tri: https://maps.apple.com/?ll=10.77,106.70 Hay goi Lan ngay.`
+    - **Vị trí**: vị trí hiện tại của iPhone; không lấy được trong 10 giây thì dùng vị trí đỗ xe đã ghi (mục 11) kèm giờ ghi; không có cả hai thì vẫn gửi, ghi "khong xac dinh duoc vi tri". Xin quyền vị trí "Khi dùng app" lúc bật tính năng, có lời giải thích; không xin quyền "Luôn luôn" nếu cách khác làm được (CLBackgroundActivitySession hay tương đương khi đang nối thiết bị).
+    - **Kết quả hiện cho người dùng**: màn báo động và Lịch sử ghi "Đã báo người thân lúc …" hoặc "Không gửi được: …" (mất mạng, máy chủ lỗi, hết lượt). Không gửi được thì thử lại tối đa 3 lần trong 2 phút, rồi nhắc người dùng tự gọi.
+    - **Bật tính năng**: màn giải thích nói rõ số điện thoại người thân, tên người dùng và vị trí sẽ gửi qua máy chủ và nhà mạng để nhắn tin, người dùng phải đồng ý; nút **"Gửi tin thử"** để người thân biết trước (giới hạn lượt). Tắt lúc nào cũng được.
+    - **Bản Mô phỏng**: không gửi SMS thật; dùng máy chủ giả trong test và Thử Nghiệm Viên, màn báo động vẫn hiện đếm ngược và kết quả "Đã báo (mô phỏng)".
+21. **Máy chủ chuyển tin** (thư mục `server/` trong repo): một dịch vụ nhỏ nhận yêu cầu gửi từ app và gọi nhà cung cấp SMS Việt Nam (mặc định eSMS.vn hoặc SpeedSMS, đổi được qua cấu hình). Khoá API nhà cung cấp chỉ ở biến môi trường máy chủ, không bao giờ trong app hay repo.
+    - **Chống lạm dụng** (máy chủ trả tiền cho mỗi tin): chỉ nhận yêu cầu từ app thật qua **App Attest** (DeviceCheck); mỗi thiết bị tối đa 3 số nhận, 10 tin mỗi ngày, 3 tin thử mỗi ngày; chỉ nhận số di động Việt Nam; nội dung do máy chủ dựng từ mẫu (app gửi loại báo động, giờ, toạ độ, tên), không nhận văn bản tự do.
+    - **Không lưu**: không ghi số điện thoại, toạ độ, tên vào log hay CSDL; chỉ giữ đếm lượt theo mã thiết bị đã băm, xoá sau 2 ngày.
+    - Có test cho dựng nội dung, giới hạn lượt, kiểm số điện thoại, với nhà cung cấp SMS giả. Agent không triển khai máy chủ, không đăng ký nhà cung cấp; README có mục triển khai cho người.
 
 ### Tài liệu
 
@@ -53,7 +68,8 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 
 ## Không làm
 
-- Không có máy chủ, tài khoản, đám mây, gửi SMS, Telegram, module SIM. Ngoài tầm Bluetooth thì iPhone không nhận được cảnh báo, còi trên mạch là lớp báo động cuối; app và README phải nói rõ điều này.
+- Không có tài khoản người dùng, đám mây lưu dữ liệu, Telegram, Zalo, module SIM. Máy chủ duy nhất là máy chủ chuyển tin ở mục 21, chỉ để gửi SMS báo người thân.
+- Ngoài tầm Bluetooth thì iPhone không nhận được cảnh báo nên **cũng không báo được người thân**; còi trên mạch là lớp báo động cuối. App, màn bật Báo người thân và README phải nói rõ điều này.
 - Không dùng entitlement Critical Alerts: cần Apple duyệt riêng.
 - Không làm Live Activity, widget, Apple Watch, CarPlay, iPad, Android.
 - Không thêm phần cứng: nhiệt độ, GPS, relay hạ kính, OLED.
@@ -64,12 +80,13 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 
 ## Dữ liệu cá nhân
 
-Số đo, sự kiện và người thân (tên, số điện thoại) chỉ lưu trên iPhone của người dùng. Không có máy chủ, không gửi đi đâu, không dùng định vị. Luật BVDLCN 2025: không chuyển dữ liệu ra nước ngoài vì không có đường truyền nào.
+Số đo, sự kiện, người thân (tên, số điện thoại) và vị trí đỗ xe gần nhất chỉ lưu trên iPhone của người dùng. Khi đã bật Báo người thân (mục 20) và có báo động nguy cấp hay bấm Gửi tin thử, app gửi tên người dùng, số điện thoại người thân, loại báo động, giờ và toạ độ tới máy chủ chuyển tin, máy chủ chuyển tới nhà cung cấp SMS để nhắn; máy chủ không lưu các dữ liệu này. Luật BVDLCN 2025: máy chủ và nhà cung cấp SMS đặt tại Việt Nam, không chuyển dữ liệu ra nước ngoài; có màn đồng ý trước khi bật; chính sách quyền riêng tư và nhãn quyền riêng tư App Store (vị trí, thông tin liên hệ) cập nhật theo.
 
 ## Stack
 
 - Firmware: C++ Arduino trên ESP32, PlatformIO, thư viện NimBLE-Arduino. Mở được bằng Arduino IDE: mọi tệp nằm phẳng trong `CarSafety/`.
-- App: SwiftUI, Swift 6, iOS 17 trở lên, chỉ iPhone dọc. CoreBluetooth, Swift Charts, SwiftData, AVFoundation, UserNotifications, ContactsUI. Không thêm thư viện ngoài.
+- App: SwiftUI, Swift 6, iOS 17 trở lên, chỉ iPhone dọc. CoreBluetooth, Swift Charts, SwiftData, AVFoundation, UserNotifications, ContactsUI, CoreLocation, DeviceCheck (App Attest). Không thêm thư viện ngoài.
+- Máy chủ chuyển tin (`server/`): Kiến Trúc Sư chọn ngôn ngữ và nơi chạy, ưu tiên ít phụ thuộc, chạy được trên máy chủ đặt tại Việt Nam, có lệnh test riêng.
 
 ## Kiếm tiền
 
@@ -80,6 +97,7 @@ Miễn phí, không quảng cáo, không mua trong app. Dự án giáo dục.
 - Từ lúc mất Bluetooth tới khi hiện thông báo nhắc rời xe: không quá 20 giây khi màn hình khoá.
 - Từ lúc firmware xác nhận báo động tới khi màn báo động hiện trên iPhone đang nối: không quá 2 giây.
 - Kịch bản demo mô phỏng chạy trọn từ đầu tới cuối không cần mạch.
+- Báo người thân: từ lúc hết 60 giây đếm ngược tới khi máy chủ nhận yêu cầu gửi: không quá 15 giây khi màn hình khoá và có mạng.
 
 ## Trang store
 
