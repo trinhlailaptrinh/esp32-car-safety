@@ -55,14 +55,27 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+  AppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: App
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: App
 schemes:
   App:
     build:
       targets:
         App: all
         AppTests: [test]
+        AppUITests: [test]
     test:
       # Không tự chụp màn hình mỗi thao tác UI test. Thử Nghiệm Viên có video riêng
       captureScreenshotsAutomatically: false
       targets:
         - AppTests
+        - AppUITests

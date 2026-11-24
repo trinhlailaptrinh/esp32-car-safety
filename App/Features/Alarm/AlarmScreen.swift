@@ -28,6 +28,8 @@ struct AlarmScreen: View {
         .safeAreaInset(edge: .bottom) { acknowledgeArea }
         .foregroundStyle(ink)
         .background(tone.ignoresSafeArea())
+        // Không có dòng này thì id trên view gốc đè mất id của nút con (alarm-acknowledge) trong XCUITest
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("alarm-screen")
     }
 
@@ -74,7 +76,19 @@ struct AlarmScreen: View {
         .aspectRatio(1, contentMode: .fit)
         .frame(maxWidth: Theme.minTapSize * 7)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spokenLabel(book: book, status: status))
+        .accessibilityIdentifier("alarm-dial")
+    }
+
+    /// Câu VoiceOver đọc cho mặt báo động: mức báo động rồi số đo ước lượng.
+    static func spokenLabel(book: AlarmPlaybook?, status: DeviceStatus) -> String {
+        let title = book?.title ?? status.alarm.title
+        if let readout = book?.gasReadout(for: status) {
+            return "Báo động: \(title). CO ước lượng \(readout.co) ppm, khí cháy ước lượng \(readout.flammable) ppm"
+        }
+        let note = book?.presenceNote(for: status) ?? "Chưa đọc được số đo khí"
+        return "Báo động: \(title). \(note)"
     }
 
     private var simulationLabel: some View {

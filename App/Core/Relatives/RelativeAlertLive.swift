@@ -29,8 +29,10 @@ final class SystemBackgroundTasks: BackgroundTasking {
 extension RelativeAlertCoordinator {
     /// Bản chạy thật: bot qua Keychain, vị trí qua `ParkingLocator`, kết quả vào Lịch sử.
     static func live(defaults: UserDefaults, contacts: EmergencyContacts, parking: ParkingLocator,
-                     history: HistoryStore, notifications: any NotificationScheduling) -> RelativeAlertCoordinator {
+                     history: HistoryStore, notifications: any NotificationScheduling,
+                     timeScale: Double = 1) -> RelativeAlertCoordinator {
         let credentials = BotCredentialsStore()
+        let scale = max(1, timeScale)
         return RelativeAlertCoordinator(
             isEnabled: { defaults.bool(forKey: ParkingLocator.enabledKey) },
             recipients: { RelativeRecipient.linked(contactIDs: contacts.contacts.map(\.id), credentials: credentials) },
@@ -47,7 +49,9 @@ extension RelativeAlertCoordinator {
             userPhone: { defaults.string(forKey: userPhoneKey) },
             notifications: notifications,
             background: SystemBackgroundTasks(),
-            record: { outcome, time, simulated in history.record(outcome, at: time, simulated: simulated) })
+            record: { outcome, time, simulated in history.record(outcome, at: time, simulated: simulated) },
+            sleep: { try? await Task.sleep(for: $0 / scale) },
+            countdownDelay: RelativeAlertCoordinator.delay / scale)
     }
 }
 

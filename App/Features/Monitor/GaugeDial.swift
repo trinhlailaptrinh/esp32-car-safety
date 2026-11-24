@@ -61,7 +61,22 @@ struct GaugeDial: View {
         .animation(.spring, value: fractions?.co)
         .animation(.spring, value: fractions?.gas)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Mặt đồng hồ: \(summary.title)")
+        .accessibilityLabel(Self.spokenLabel(for: summary))
+        .accessibilityIdentifier("monitor-dial")
+    }
+
+    /// Câu VoiceOver đọc: mức báo động rồi số đo ước lượng (hoặc lý do chưa có số đo).
+    static func spokenLabel(for summary: MonitorSummary) -> String {
+        let measure: String
+        switch summary.reading {
+        case .live(let co, let flammable):
+            measure = "CO ước lượng \(co) ppm, khí cháy ước lượng \(flammable) ppm"
+        case .stale(let co, let flammable, let note):
+            measure = "Số đo cũ: CO ước lượng \(co) ppm, khí cháy ước lượng \(flammable) ppm. \(note)"
+        default:
+            measure = "Chưa có số đo"
+        }
+        return "Mặt đồng hồ: \(summary.title). \(measure)"
     }
 
     private func needle(_ arc: GaugeArc, _ fraction: Double) -> some View {

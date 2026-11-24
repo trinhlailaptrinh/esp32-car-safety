@@ -18,9 +18,14 @@ struct XeAnToanApp: App {
             source: CoreLocationSource(), store: ParkingLocationStore(defaults: defaults),
             isEnabled: { defaults.bool(forKey: ParkingLocator.enabledKey) })
         let contacts = EmergencyContacts(defaults: defaults)
+        let args = info.arguments, env = info.environment
         let relativeAlerts = RelativeAlertCoordinator.live(
             defaults: defaults, contacts: contacts, parking: parking, history: history,
-            notifications: SystemNotifications())
+            notifications: SystemNotifications(),
+            timeScale: DeviceLinkFactory.timeScale(arguments: args, environment: env))
+        if DeviceLinkFactory.wantsMockRelative(arguments: args, environment: env) {
+            MockRelativeSeed.apply(contacts: contacts, credentials: BotCredentialsStore())
+        }
         let monitor = VehicleMonitor(link: link, history: history, parking: parking, relativeAlerts: relativeAlerts)
         _monitor = State(initialValue: monitor)
         _contacts = State(initialValue: contacts)
