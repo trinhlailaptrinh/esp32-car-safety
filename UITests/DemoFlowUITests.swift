@@ -29,19 +29,25 @@ final class DemoFlowUITests: XCTestCase {
         picker.tap()
     }
 
-    /// Chọn kịch bản rồi kiểm ô chọn đã đổi sang kịch bản đó; menu nuốt mất lần bấm thì chọn lại một lần.
-    private func pickScenario(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+    /// Chọn kịch bản. `confirm`: kiểm đã chọn được (ô chọn đổi tên hoặc báo động đã hiện);
+    /// menu nuốt mất lần bấm thì chọn lại một lần, nhưng không mở lại menu khi báo động đã phủ.
+    private func pickScenario(_ title: String, confirm: Bool = true,
+                              file: StaticString = #filePath, line: UInt = #line) {
         let picker = app.buttons["scenario-picker"].firstMatch
-        let chosen = XCTNSPredicateExpectation(
-            predicate: NSPredicate { _, _ in
-                picker.exists && ((picker.value as? String)?.contains(title) == true || picker.label.contains(title))
-            }, object: nil)
+        let alarm = app.buttons["alarm-acknowledge"].firstMatch
         for attempt in 1...2 {
             openScenarioPicker()
             let option = app.buttons[title].firstMatch
             XCTAssertTrue(option.waitForExistence(timeout: 5), "Không thấy kịch bản \(title)", file: file, line: line)
             option.tap()
-            if XCTWaiter.wait(for: [chosen], timeout: 5) == .completed { return }
+            guard confirm else { return }
+            // Mỗi lần chờ một expectation mới: XCTest không cho chờ một expectation hai lần.
+            let chosen = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in
+                    alarm.exists || (picker.exists
+                        && ((picker.value as? String)?.contains(title) == true || picker.label.contains(title)))
+                }, object: nil)
+            if XCTWaiter.wait(for: [chosen], timeout: 5) == .completed || alarm.exists { return }
             if attempt == 2 {
                 XCTFail("Ô chọn không đổi sang \(title): \(picker.label) / \(String(describing: picker.value))",
                         file: file, line: line)
@@ -151,7 +157,8 @@ final class DemoFlowUITests: XCTestCase {
     /// Báo động phải phủ lên trên cả lớp đang mở (menu chọn kịch bản), bấm tắt tiếng thì về Giám sát.
     func testKhiNguyHiemPhuLenLopDangMoVaTatTiengVeGiamSat() {
         launch(scale: 1)
-        pickScenario("Khí nguy hiểm")
+        // Không chờ xác nhận ô chọn: phải mở lại menu trước khi báo động tới
+        pickScenario("Khí nguy hiểm", confirm: false)
         openScenarioPicker() // mở lại menu, báo động tới sau ~3 giây khi menu đang mở
         let mute = waitForAlarm("Tắt tiếng 5 phút", timeout: 30)
         XCTAssertTrue(mute.isHittable, "Nút trên màn báo động bị lớp đang mở che")
