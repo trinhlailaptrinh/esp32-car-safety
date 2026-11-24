@@ -23,6 +23,9 @@ struct XeAnToanApp: App {
             defaults: defaults, contacts: contacts, parking: parking, history: history,
             notifications: SystemNotifications(),
             timeScale: DeviceLinkFactory.timeScale(arguments: args, environment: env))
+        if DeviceLinkFactory.wantsUITestReset(arguments: args, environment: env) {
+            MockRelativeSeed.resetForUITests(defaults: defaults, contacts: contacts, credentials: BotCredentialsStore())
+        }
         if DeviceLinkFactory.wantsMockRelative(arguments: args, environment: env) {
             MockRelativeSeed.apply(contacts: contacts, credentials: BotCredentialsStore())
         }

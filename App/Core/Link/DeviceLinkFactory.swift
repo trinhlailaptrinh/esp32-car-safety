@@ -66,4 +66,10 @@ enum DeviceLinkFactory {
         wantsSimulation(arguments: arguments, environment: environment)
             && (arguments.contains("-mockRelative") || environment["MOCK_RELATIVE"] == "1")
     }
+
+    /// `-uiTestReset`: xoá trạng thái Báo người thân còn lại từ lần chạy trước. Chỉ khi mô phỏng.
+    static func wantsUITestReset(arguments: [String], environment: [String: String]) -> Bool {
+        wantsSimulation(arguments: arguments, environment: environment)
+            && (arguments.contains("-uiTestReset") || environment["UI_TEST_RESET"] == "1")
+    }
 }

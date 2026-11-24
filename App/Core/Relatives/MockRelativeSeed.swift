@@ -16,4 +16,20 @@ enum MockRelativeSeed {
         credentials.saveChatID("mo-phong", for: .telegram, relative: contact.id)
         return contact.id
     }
+
+    /// `-uiTestReset`: đưa phần Báo người thân về như lần đầu mở app để mỗi UI test chạy độc lập
+    /// (xoá đồng ý, bật/tắt, tên người dùng, xác nhận gửi thử và người thân giả cũ cùng bot giả).
+    static func resetForUITests(defaults: UserDefaults, contacts: EmergencyContacts,
+                                credentials: BotCredentialsStore) {
+        for key in [RelativeAlertSettings.consentKey, RelativeAlertSettings.confirmationsKey,
+                    ParkingLocator.enabledKey, RelativeAlertCoordinator.userNameKey,
+                    RelativeAlertCoordinator.userPhoneKey] {
+            defaults.removeObject(forKey: key)
+        }
+        for contact in contacts.contacts where contact.phone == phone {
+            credentials.removeChatID(.telegram, relative: contact.id)
+            contacts.remove(id: contact.id)
+        }
+        if credentials.token(.telegram) == "mo-phong:token" { credentials.removeBot(.telegram) }
+    }
 }

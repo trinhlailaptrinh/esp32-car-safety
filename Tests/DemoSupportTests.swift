@@ -57,6 +57,47 @@ final class DemoSupportTests: XCTestCase {
         XCTAssertEqual(contacts.contacts.count, 1, "Gieo lần hai không được thêm trùng")
     }
 
+    func testWantsUITestResetChiKhiMoPhong() {
+        XCTAssertTrue(DeviceLinkFactory.wantsUITestReset(arguments: ["-mockDevice", "-uiTestReset"], environment: [:]))
+        XCTAssertTrue(DeviceLinkFactory.wantsUITestReset(arguments: ["-mockDevice"], environment: ["UI_TEST_RESET": "1"]))
+        XCTAssertFalse(DeviceLinkFactory.wantsUITestReset(arguments: ["-mockDevice"], environment: [:]))
+        XCTAssertFalse(DeviceLinkFactory.wantsUITestReset(arguments: ["-uiTestReset"], environment: [:]),
+                       "Không được xoá dữ liệu thật khi không mô phỏng")
+    }
+
+    func testUITestResetXoaTrangThaiBaoNguoiThanVaNguoiThanGia() throws {
+        let suite = "DemoSupportTests-reset-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let contacts = EmergencyContacts(defaults: defaults)
+        let credentials = BotCredentialsStore(store: MemorySecretStore())
+        contacts.add(name: "Bố", phone: "0911111111")
+        let fake = try XCTUnwrap(MockRelativeSeed.apply(contacts: contacts, credentials: credentials))
+        let settings = RelativeAlertSettings(defaults: defaults, credentials: credentials)
+        settings.consent()
+        settings.setEnabled(true)
+        settings.setUserName("Bạn thử")
+        defaults.set("0922222222", forKey: RelativeAlertCoordinator.userPhoneKey)
+        defaults.set(["telegram.x": 1.0], forKey: RelativeAlertSettings.confirmationsKey)
+
+        MockRelativeSeed.resetForUITests(defaults: defaults, contacts: contacts, credentials: credentials)
+
+        XCTAssertFalse(defaults.bool(forKey: RelativeAlertSettings.consentKey), "Còn đồng ý cũ")
+        XCTAssertFalse(defaults.bool(forKey: ParkingLocator.enabledKey), "Báo người thân vẫn bật")
+        XCTAssertNil(defaults.string(forKey: RelativeAlertCoordinator.userNameKey), "Còn tên người dùng")
+        XCTAssertNil(defaults.string(forKey: RelativeAlertCoordinator.userPhoneKey))
+        XCTAssertNil(defaults.object(forKey: RelativeAlertSettings.confirmationsKey), "Còn xác nhận gửi thử")
+        XCTAssertFalse(contacts.contacts.contains { $0.phone == MockRelativeSeed.phone }, "Còn người thân giả cũ")
+        XCTAssertNil(credentials.chatID(.telegram, relative: fake))
+        XCTAssertNil(credentials.token(.telegram), "Còn token bot giả")
+        XCTAssertEqual(contacts.contacts.map(\.phone), ["0911111111"], "Không được xoá người thân thật")
+        XCTAssertFalse(RelativeAlertSettings(defaults: defaults, credentials: credentials).hasConsented, "Màn phải hiện lại nút Tìm hiểu")
+
+        // Gieo lại sau khi xoá: người thân giả mới vẫn có bot giả.
+        let again = try XCTUnwrap(MockRelativeSeed.apply(contacts: contacts, credentials: credentials))
+        XCTAssertNotNil(credentials.chatID(.telegram, relative: again))
+    }
+
     // MARK: - Nhãn VoiceOver
 
     func testNhanDongHoDocSoDoVaMucBaoDong() {

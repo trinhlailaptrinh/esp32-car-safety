@@ -11,7 +11,7 @@ final class DemoFlowUITests: XCTestCase {
     }
 
     private func launch(scale: Int) {
-        app.launchArguments = ["-mockDevice", "-mockTimeScale", "\(scale)", "-mockRelative"]
+        app.launchArguments = ["-mockDevice", "-mockTimeScale", "\(scale)", "-mockRelative", "-uiTestReset"]
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Giám sát"].waitForExistence(timeout: 20), "App không vào màn chính")
     }
@@ -58,17 +58,31 @@ final class DemoFlowUITests: XCTestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 10), "Không thấy mục Người thân")
         link.tap()
         let learn = app.buttons["relative-learn"].firstMatch
-        XCTAssertTrue(learn.waitForExistence(timeout: 10), "Không thấy nút bật Báo người thân")
-        if !learn.isHittable { app.swipeUp() }
-        learn.tap()
-        let name = app.textFields["Tên của bạn"]
-        if name.waitForExistence(timeout: 5) {
-            name.tap()
-            name.typeText("Bạn thử")
+        let toggle = app.switches["relative-switch"].firstMatch
+        // Đã đồng ý từ trước thì màn hiện công tắc, chưa thì hiện nút Tìm hiểu.
+        let either = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in learn.exists || toggle.exists }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [either], timeout: 10), .completed, "Không thấy nút bật Báo người thân")
+        if toggle.exists {
+            if !toggle.isHittable { app.swipeUp() }
+            if toggle.value as? String != "1" {
+                toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            }
+        } else {
+            if !learn.isHittable { app.swipeUp() }
+            learn.tap()
+            let name = app.textFields["Tên của bạn"]
+            if name.waitForExistence(timeout: 5) {
+                name.tap()
+                name.typeText("Bạn thử")
+            }
+            let consent = app.buttons["relative-consent"].firstMatch
+            XCTAssertTrue(consent.waitForExistence(timeout: 5), "Không thấy nút đồng ý")
+            consent.tap()
         }
-        let consent = app.buttons["relative-consent"].firstMatch
-        XCTAssertTrue(consent.waitForExistence(timeout: 5), "Không thấy nút đồng ý")
-        consent.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10), "Không về màn Người thân sau khi bật")
+        let on = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == '1'"), object: toggle)
+        XCTAssertEqual(XCTWaiter.wait(for: [on], timeout: 10), .completed, "Báo người thân chưa bật")
     }
 
     // MARK: - Demo chính
@@ -111,7 +125,7 @@ final class DemoFlowUITests: XCTestCase {
 
         // Nguyên lý
         app.tabBars.buttons["Nguyên lý"].tap()
-        XCTAssertTrue(app.navigationBars["Nguyên lý"].waitForExistence(timeout: 10), "Không mở được Nguyên lý")
+        XCTAssertTrue(anything("principle-badge").waitForExistence(timeout: 10), "Không mở được Nguyên lý")
     }
 
     /// Báo động phải phủ lên trên cả lớp đang mở (menu chọn kịch bản), bấm tắt tiếng thì về Giám sát.
