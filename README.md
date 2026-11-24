@@ -487,7 +487,7 @@ Dùng khi **mất điện thoại**, **lộ token**, hoặc **không muốn báo
 
 **Thu hồi token Zalo** (làm ngay khi mất máy hoặc lộ token): mở **Zalo Bot Creator** → **Thiết lập** và đổi token. Token mới được gửi qua Zalo; dán token mới vào app.
 
-Sau khi đổi token, người thân đã nối vẫn giữ nguyên; app chỉ cần token mới. Nếu bot bị xoá, phải nối lại người thân.
+Sau khi thu hồi, dán token mới vào app để tiếp tục báo người thân.
 
 ### 11.5. Giới hạn cần biết
 
