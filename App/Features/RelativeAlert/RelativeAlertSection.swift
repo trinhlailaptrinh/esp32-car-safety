@@ -5,7 +5,6 @@ struct RelativeAlertSection: View {
     let settings: RelativeAlertSettings
     let contacts: [EmergencyContact]
     @State private var results: [String: String] = [:]
-    @State private var removing: RelativeMessage.Platform?
 
     private static let platforms: [RelativeMessage.Platform] = [.telegram, .zalo]
 
@@ -24,26 +23,24 @@ struct RelativeAlertSection: View {
             }
             ForEach(contacts) { contact in relativeBlock(contact) }
             ForEach(Self.platforms.filter(settings.hasBot), id: \.self) { platform in
-                Button("Gỡ bot \(name(platform))", role: .destructive) { removing = platform }
+                Button("Gỡ bot \(name(platform))", role: .destructive) { settings.requestRemoveBot(platform) }
                     .font(Theme.body(.subheadline))
                     .frame(minHeight: Theme.minTapSize)
             }
         }
         .foregroundStyle(Theme.Palette.text)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .confirmationDialog("Gỡ bot \(removing.map(name) ?? "")?", isPresented: removingBinding, titleVisibility: .visible) {
-            Button("Gỡ bot", role: .destructive) {
-                if let removing { settings.removeBot(removing) }
-                removing = nil
-            }
-            Button("Không gỡ", role: .cancel) { removing = nil }
+        .confirmationDialog("Gỡ bot \(settings.pendingRemoval.map(name) ?? "")?", isPresented: removingBinding,
+                            titleVisibility: .visible) {
+            Button("Gỡ bot", role: .destructive) { settings.confirmRemoveBot() }
+            Button("Không gỡ", role: .cancel) { settings.cancelRemoveBot() }
         } message: {
             Text("App sẽ xoá token và mọi người thân đã nối ở kênh này. Muốn dùng lại phải nối lại.")
         }
     }
 
     private var removingBinding: Binding<Bool> {
-        Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+        Binding(get: { settings.pendingRemoval != nil }, set: { if !$0 { settings.cancelRemoveBot() } })
     }
 
     @ViewBuilder private var switchRow: some View {
@@ -96,10 +93,7 @@ struct RelativeAlertSection: View {
                         let result = await settings.sendTest(platform: platform, relative: id,
                                                              userName: settings.userName,
                                                              notifier: { settings.notifier($0) })
-                        switch result {
-                        case .sent: results[key] = "Đã gửi tin thử qua \(name(platform))."
-                        case let .failed(message): results[key] = message
-                        }
+                        results[key] = result.text(platformName: name(platform))
                     }
                 }
                 .font(Theme.body(.subheadline))

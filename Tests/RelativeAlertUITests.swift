@@ -227,6 +227,45 @@ final class RelativeAlertUITests: XCTestCase {
         XCTAssertFalse(after.contains("Gỡ bot Telegram"), "\(after)")
     }
 
+    func testRemoveBotAsksConfirmationBeforeDeleting() async throws {
+        link(.telegram)
+        let s = enabledSettings()
+        XCTAssertNil(s.pendingRemoval)
+
+        // Bấm Gỡ bot: chỉ mở hộp hỏi, token và người thân đã nối còn nguyên
+        s.requestRemoveBot(.telegram)
+        XCTAssertEqual(s.pendingRemoval, .telegram)
+        XCTAssertTrue(s.hasBot(.telegram))
+        XCTAssertTrue(s.isLinked(.telegram, relative: relative))
+        let asking = try await relativesLabels(s)
+        XCTAssertTrue(asking.contains("Gỡ bot Telegram"), "\(asking)")
+
+        // Chọn "Không gỡ": không xoá gì
+        s.cancelRemoveBot()
+        XCTAssertNil(s.pendingRemoval)
+        XCTAssertTrue(s.hasBot(.telegram))
+
+        // Xác nhận mà không có yêu cầu nào đang chờ: không xoá gì
+        s.confirmRemoveBot()
+        XCTAssertTrue(s.hasBot(.telegram))
+
+        // Bấm lại rồi xác nhận: lúc này mới xoá
+        s.requestRemoveBot(.telegram)
+        s.confirmRemoveBot()
+        XCTAssertNil(s.pendingRemoval)
+        XCTAssertFalse(s.hasBot(.telegram))
+        XCTAssertFalse(s.isLinked(.telegram, relative: relative))
+        let after = try await relativesLabels(s)
+        XCTAssertFalse(after.contains("Gỡ bot Telegram"), "\(after)")
+    }
+
+    func testSendTestButtonResultText() {
+        typealias Result = RelativeAlertSettings.TestResult
+        XCTAssertEqual(Result.sent.text(platformName: "Telegram"), "Đã gửi tin thử qua Telegram.")
+        XCTAssertEqual(Result.sent.text(platformName: "Zalo"), "Đã gửi tin thử qua Zalo.")
+        XCTAssertEqual(Result.failed("Người thân đã chặn bot.").text(platformName: "Zalo"), "Người thân đã chặn bot.")
+    }
+
     // MARK: - Đọc cây trợ năng
 
     private func labels(of view: some View) async throws -> [String] {

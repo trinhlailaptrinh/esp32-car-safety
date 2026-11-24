@@ -13,7 +13,18 @@ final class RelativeAlertSettings {
     enum TestResult: Equatable {
         case sent
         case failed(String)
+
+        /// Câu báo kết quả hiện dưới nút Gửi tin thử.
+        func text(platformName: String) -> String {
+            switch self {
+            case .sent: "Đã gửi tin thử qua \(platformName)."
+            case let .failed(message): message
+            }
+        }
     }
+
+    /// Kênh người dùng vừa bấm Gỡ bot, đang chờ hỏi xác nhận. Chưa xác nhận thì chưa xoá gì.
+    private(set) var pendingRemoval: RelativeMessage.Platform?
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let credentials: BotCredentialsStore
@@ -124,6 +135,18 @@ final class RelativeAlertSettings {
     }
 
     func hasBot(_ platform: RelativeMessage.Platform) -> Bool { credentials.token(platform) != nil }
+
+    /// Bấm Gỡ bot: chỉ mở hộp hỏi xác nhận.
+    func requestRemoveBot(_ platform: RelativeMessage.Platform) { pendingRemoval = platform }
+
+    /// Người dùng xác nhận trong hộp thoại: lúc này mới xoá.
+    func confirmRemoveBot() {
+        guard let platform = pendingRemoval else { return }
+        pendingRemoval = nil
+        removeBot(platform)
+    }
+
+    func cancelRemoveBot() { pendingRemoval = nil }
 }
 
 extension RelativeAlertSettings {
