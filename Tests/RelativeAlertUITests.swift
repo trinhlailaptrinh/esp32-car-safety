@@ -184,14 +184,10 @@ final class RelativeAlertUITests: XCTestCase {
     }
 
     private func relativesLabels(_ s: RelativeAlertSettings) async throws -> [String] {
+        // Kho danh bạ chứa đúng người thân `relative` để nối bot và gửi thử khớp id với màn Người thân
+        defaults.set(try JSONEncoder().encode([contact]), forKey: EmergencyContacts.storageKey)
         let store = EmergencyContacts(defaults: defaults)
-        if store.contacts.isEmpty { store.add(name: "Mẹ", phone: "0901 000 001") }
-        // Id người thân do kho tạo ra: nối lại bot cho đúng id đó
-        let id = try XCTUnwrap(store.contacts.first).id
-        let creds = BotCredentialsStore(store: secrets)
-        for platform in [RelativeMessage.Platform.telegram, .zalo] where creds.chatID(platform, relative: relative) != nil {
-            creds.saveChatID("42", for: platform, relative: id)
-        }
+        XCTAssertEqual(store.contacts.map(\.id), [relative])
         return try await labels(of: NavigationStack { ContactsView() }.environment(store).environment(s))
     }
 
