@@ -43,24 +43,26 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 13. **Màn báo động toàn màn hình**: tự chiếm màn hình khi có báo động, nói rõ chuyện gì đang xảy ra, số đo, và hướng dẫn từng bước theo mức: người bị bỏ quên, khí cảnh báo, khí nguy hiểm, nguy cấp. Có còi (kêu cả khi gạt nút im lặng), rung, đọc giọng tiếng Việt (tắt được), nút lớn "Đã kiểm tra xe" hoặc "Tắt tiếng 5 phút", nút gọi 115 (cấp cứu), 114 (cứu hoả) và người thân. Khi app ở nền: thông báo khẩn (time-sensitive) có tiếng còi riêng.
 14. **Lịch sử**: biểu đồ CO và khí cháy theo 1 giờ, 24 giờ, 7 ngày (Swift Charts) kèm đường ngưỡng; danh sách sự kiện có giờ, gồm cả sự kiện đọc từ nhật ký thiết bị khi nối lại. Lưu trên máy, mẫu 10 giây một lần, giữ 7 ngày.
 15. **Thiết bị**: trạng thái kết nối, phiên bản, cảm biến nào đang chạy, bật tắt từng cảm biến (tắt phải xác nhận, màn chính cảnh báo liên tục khi đang tắt), nơi lắp, tự đỗ xe, thử còi, quên thiết bị, chuyển sang mô phỏng. **Hiệu chuẩn có hướng dẫn**: nhắc ra nơi thoáng, kiểm tra đã làm nóng, chạy, báo kết quả.
-16. **Người thân**: chọn tối đa 3 người từ danh bạ bằng bộ chọn của iOS (không cần quyền danh bạ), hiện trên màn báo động để gọi một chạm và là người nhận tin của Báo người thân (mục 20).
+16. **Người thân**: chọn tối đa 3 người từ danh bạ bằng bộ chọn của iOS (không cần quyền danh bạ), hiện trên màn báo động để gọi một chạm và là người nhận tin của Báo người thân qua Telegram, Zalo (mục 20, 21).
 17. **Bắt đầu lần đầu**: giới thiệu ngắn, xin quyền Bluetooth và Thông báo kèm lý do, nối thiết bị (kèm chỉ dẫn nhập mã ghép đôi) hoặc chọn dùng mô phỏng, chọn nơi lắp, thêm người thân (bỏ qua được).
 18. **Nguyên lý cho buổi trình bày**: một màn giải thích bằng hình cách MQ9 đo khí, cách radar thấy nhịp thở, thuật toán chống báo nhầm, kèm số đo trực tiếp; và **giới hạn** của hệ thống nói thẳng: ppm chỉ là ước lượng, không thay thế thiết bị báo CO đạt chuẩn, phạm vi Bluetooth, xe tắt nguồn thì mạch cũng tắt nếu cấp từ ổ châm thuốc.
 
-### Báo người thân bằng tin nhắn (bản 1.1)
+### Báo người thân qua Telegram, Zalo (bản 1.1)
 
-20. **Tự gửi SMS cho người thân khi báo động nguy cấp** (mặc định tắt, bật ở màn Thiết bị hoặc Người thân):
+20. **Tự báo người thân khi báo động nguy cấp** (mặc định tắt, bật ở màn Người thân):
     - **Khi nào gửi**: báo động mức người bị bỏ quên, khí nguy hiểm hoặc nguy cấp còn kéo dài **60 giây** mà người dùng chưa bấm "Đã kiểm tra xe" hay "Tắt tiếng 5 phút". Màn báo động hiện đếm ngược "Sẽ báo người thân sau 0:45" kèm nút "Huỷ báo người thân". Mỗi đợt báo động gửi tối đa một lần; báo động lên mức cao hơn thì gửi thêm một lần. Khí cảnh báo không gửi.
-    - **Gửi cho ai**: tất cả người thân đã chọn (tối đa 3), qua máy chủ chuyển tin (mục 21), app không cần người bấm Gửi. Hoạt động khi app ở nền và màn hình khoá trong lúc iPhone còn nối thiết bị (báo động tới qua Bluetooth).
-    - **Nội dung**: tiếng Việt không dấu, vừa một tin 160 ký tự: tên người dùng (nhập khi bật tính năng), loại báo động, giờ, link bản đồ vị trí (Apple Maps, có toạ độ), lời nhắc gọi lại. Ví dụ: `Xe An Toan: radar thay NGUOI BI BO QUEN trong xe cua Lan luc 14:05. Vi tri: https://maps.apple.com/?ll=10.77,106.70 Hay goi Lan ngay.`
-    - **Vị trí**: vị trí hiện tại của iPhone; không lấy được trong 10 giây thì dùng vị trí đỗ xe đã ghi (mục 11) kèm giờ ghi; không có cả hai thì vẫn gửi, ghi "khong xac dinh duoc vi tri". Xin quyền vị trí "Khi dùng app" lúc bật tính năng, có lời giải thích; không xin quyền "Luôn luôn" nếu cách khác làm được (CLBackgroundActivitySession hay tương đương khi đang nối thiết bị).
-    - **Kết quả hiện cho người dùng**: màn báo động và Lịch sử ghi "Đã báo người thân lúc …" hoặc "Không gửi được: …" (mất mạng, máy chủ lỗi, hết lượt). Không gửi được thì thử lại tối đa 3 lần trong 2 phút, rồi nhắc người dùng tự gọi.
-    - **Bật tính năng**: màn giải thích nói rõ số điện thoại người thân, tên người dùng và vị trí sẽ gửi qua máy chủ và nhà mạng để nhắn tin, người dùng phải đồng ý; nút **"Gửi tin thử"** để người thân biết trước (giới hạn lượt). Tắt lúc nào cũng được.
-    - **Bản Mô phỏng**: không gửi SMS thật; dùng máy chủ giả trong test và Thử Nghiệm Viên, màn báo động vẫn hiện đếm ngược và kết quả "Đã báo (mô phỏng)".
-21. **Máy chủ chuyển tin** (thư mục `server/` trong repo): một dịch vụ nhỏ nhận yêu cầu gửi từ app và gọi nhà cung cấp SMS Việt Nam (mặc định eSMS.vn hoặc SpeedSMS, đổi được qua cấu hình). Khoá API nhà cung cấp chỉ ở biến môi trường máy chủ, không bao giờ trong app hay repo.
-    - **Chống lạm dụng** (máy chủ trả tiền cho mỗi tin): chỉ nhận yêu cầu từ app thật qua **App Attest** (DeviceCheck); mỗi thiết bị tối đa 3 số nhận, 10 tin mỗi ngày, 3 tin thử mỗi ngày; chỉ nhận số di động Việt Nam; nội dung do máy chủ dựng từ mẫu (app gửi loại báo động, giờ, toạ độ, tên), không nhận văn bản tự do.
-    - **Không lưu**: không ghi số điện thoại, toạ độ, tên vào log hay CSDL; chỉ giữ đếm lượt theo mã thiết bị đã băm, xoá sau 2 ngày.
-    - Có test cho dựng nội dung, giới hạn lượt, kiểm số điện thoại, với nhà cung cấp SMS giả. Agent không triển khai máy chủ, không đăng ký nhà cung cấp; README có mục triển khai cho người.
+    - **Gửi cho ai**: mọi người thân đã nối bot (mục 21), không cần người bấm Gửi. App gọi thẳng API bot từ iPhone, **không có máy chủ riêng**. Hoạt động khi app ở nền và màn hình khoá trong lúc iPhone còn nối thiết bị (báo động tới qua Bluetooth đánh thức app; dùng tác vụ nền để kịp gửi).
+    - **Nội dung** (tiếng Việt có dấu): tên người dùng, loại báo động, giờ, số đo chính, link bản đồ (Apple Maps và Google Maps, có toạ độ), lời nhắc gọi lại kèm số điện thoại người dùng nếu đã nhập. Telegram gửi thêm **ghim vị trí** (`sendLocation`) ngay sau tin chữ. Ví dụ: `⚠️ Xe An Toàn: radar thấy NGƯỜI BỊ BỎ QUÊN trong xe của Lan lúc 14:05. Vị trí: https://maps.apple.com/?ll=10.77,106.70 · Hãy gọi Lan ngay.`
+    - **Vị trí**: vị trí hiện tại của iPhone; không lấy được trong 10 giây thì dùng vị trí đỗ xe đã ghi (mục 11) kèm giờ ghi; không có cả hai thì vẫn gửi, ghi "không xác định được vị trí". Xin quyền vị trí "Khi dùng app" lúc bật tính năng, có lời giải thích; không xin quyền "Luôn luôn" nếu cách khác làm được (CLBackgroundActivitySession hay tương đương khi đang nối thiết bị).
+    - **Kết quả hiện cho người dùng**: màn báo động và Lịch sử ghi "Đã báo người thân lúc … (Telegram: 2, Zalo: 1)" hoặc "Không gửi được: …" (mất mạng, token sai, người thân chặn bot). Không gửi được thì thử lại tối đa 3 lần trong 2 phút, rồi nhắc người dùng tự gọi.
+    - **Bật tính năng**: màn giải thích nói rõ tên người dùng, loại báo động và vị trí sẽ gửi qua máy chủ của Telegram (đặt ở nước ngoài) hay Zalo để tới người thân; người dùng phải đồng ý. Nút **"Gửi tin thử"** tới tất cả người thân đã nối. Tắt lúc nào cũng được.
+    - **Bản Mô phỏng**: không gọi API thật; dùng bộ gửi giả trong test và Thử Nghiệm Viên, màn báo động vẫn hiện đếm ngược và kết quả "Đã báo (mô phỏng)".
+21. **Nối bot Telegram, Zalo** (người dùng tự tạo bot của mình, miễn phí; chọn một hay cả hai):
+    - **Telegram**: hướng dẫn từng bước tạo bot qua @BotFather, dán token vào app; app kiểm token (`getMe`) và hiện tên bot.
+    - **Zalo**: hướng dẫn tạo Zalo Bot (bot.zapps.me hoặc trang hiện hành của Zalo Bot Platform), dán token, app kiểm token. Agent đọc tài liệu chính thức của Zalo Bot Platform để lấy đúng địa chỉ API, cách lấy `chat_id`, giới hạn tin; ghi nguồn vào `docs/`.
+    - **Nối người thân**: app hiện link (và mã QR) mở bot kèm mã nối ngắn; người thân mở bot, bấm Bắt đầu hoặc nhắn mã đó **một lần**. App đọc tin mới của bot (`getUpdates` hay tương đương, không dùng webhook) để lấy `chat_id` và tên, người dùng xác nhận gán cho người thân nào. Mỗi người thân có tối đa một Telegram và một Zalo; một nhóm Telegram gia đình cũng nhận được.
+    - **Bảo mật**: token và `chat_id` lưu trong **Keychain** của iPhone, không vào UserDefaults, log, Lịch sử hay bản sao lưu không mã hoá; ô token che chữ. Không gửi token đi đâu ngoài API của chính nền tảng đó. Mã nối dùng một lần, hết hạn sau 10 phút.
+    - Lớp gửi có giao diện chung (`RelativeNotifier`) với bản Telegram, Zalo, giả; phần dựng nội dung, dựng yêu cầu HTTP, đọc phản hồi và lấy `chat_id` là hàm thuần có XCTest (dùng phản hồi mẫu, không gọi mạng thật).
 
 ### Tài liệu
 
@@ -68,7 +70,7 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 
 ## Không làm
 
-- Không có tài khoản người dùng, đám mây lưu dữ liệu, Telegram, Zalo, module SIM. Máy chủ duy nhất là máy chủ chuyển tin ở mục 21, chỉ để gửi SMS báo người thân.
+- Không có máy chủ riêng, tài khoản người dùng, đám mây lưu dữ liệu, gửi SMS, Zalo OA hay ZNS, module SIM. Báo người thân chỉ qua bot Telegram, Zalo do người dùng tự tạo, app gọi thẳng (mục 20, 21).
 - Ngoài tầm Bluetooth thì iPhone không nhận được cảnh báo nên **cũng không báo được người thân**; còi trên mạch là lớp báo động cuối. App, màn bật Báo người thân và README phải nói rõ điều này.
 - Không dùng entitlement Critical Alerts: cần Apple duyệt riêng.
 - Không làm Live Activity, widget, Apple Watch, CarPlay, iPad, Android.
@@ -80,13 +82,12 @@ Giữ nguyên linh kiện và sơ đồ chân trong `README.md`, `CarSafety/conf
 
 ## Dữ liệu cá nhân
 
-Số đo, sự kiện, người thân (tên, số điện thoại) và vị trí đỗ xe gần nhất chỉ lưu trên iPhone của người dùng. Khi đã bật Báo người thân (mục 20) và có báo động nguy cấp hay bấm Gửi tin thử, app gửi tên người dùng, số điện thoại người thân, loại báo động, giờ và toạ độ tới máy chủ chuyển tin, máy chủ chuyển tới nhà cung cấp SMS để nhắn; máy chủ không lưu các dữ liệu này. Luật BVDLCN 2025: máy chủ và nhà cung cấp SMS đặt tại Việt Nam, không chuyển dữ liệu ra nước ngoài; có màn đồng ý trước khi bật; chính sách quyền riêng tư và nhãn quyền riêng tư App Store (vị trí, thông tin liên hệ) cập nhật theo.
+Số đo, sự kiện, người thân (tên, số điện thoại, `chat_id`), token bot và vị trí đỗ xe gần nhất chỉ lưu trên iPhone của người dùng (token, `chat_id` trong Keychain). Không có máy chủ của dự án. Khi đã bật Báo người thân (mục 20) và có báo động nguy cấp hay bấm Gửi tin thử, app gửi tên người dùng, loại báo động, giờ, số đo và toạ độ tới API của Telegram và/hoặc Zalo để chuyển tới người thân đã tự nối bot. Luật BVDLCN 2025: Telegram đặt máy chủ ở nước ngoài nên đây là chuyển dữ liệu ra nước ngoài do chính người dùng chọn; màn đồng ý nói rõ điều này trước khi bật. Chính sách quyền riêng tư và nhãn quyền riêng tư App Store (vị trí, thông tin liên hệ) cập nhật theo.
 
 ## Stack
 
 - Firmware: C++ Arduino trên ESP32, PlatformIO, thư viện NimBLE-Arduino. Mở được bằng Arduino IDE: mọi tệp nằm phẳng trong `CarSafety/`.
-- App: SwiftUI, Swift 6, iOS 17 trở lên, chỉ iPhone dọc. CoreBluetooth, Swift Charts, SwiftData, AVFoundation, UserNotifications, ContactsUI, CoreLocation, DeviceCheck (App Attest). Không thêm thư viện ngoài.
-- Máy chủ chuyển tin (`server/`): Kiến Trúc Sư chọn ngôn ngữ và nơi chạy, ưu tiên ít phụ thuộc, chạy được trên máy chủ đặt tại Việt Nam, có lệnh test riêng.
+- App: SwiftUI, Swift 6, iOS 17 trở lên, chỉ iPhone dọc. CoreBluetooth, Swift Charts, SwiftData, AVFoundation, UserNotifications, ContactsUI, CoreLocation, Security (Keychain), URLSession, CoreImage (mã QR). Không thêm thư viện ngoài, không SDK Telegram hay Zalo: gọi Bot API bằng HTTPS.
 
 ## Kiếm tiền
 
@@ -97,7 +98,7 @@ Miễn phí, không quảng cáo, không mua trong app. Dự án giáo dục.
 - Từ lúc mất Bluetooth tới khi hiện thông báo nhắc rời xe: không quá 20 giây khi màn hình khoá.
 - Từ lúc firmware xác nhận báo động tới khi màn báo động hiện trên iPhone đang nối: không quá 2 giây.
 - Kịch bản demo mô phỏng chạy trọn từ đầu tới cuối không cần mạch.
-- Báo người thân: từ lúc hết 60 giây đếm ngược tới khi máy chủ nhận yêu cầu gửi: không quá 15 giây khi màn hình khoá và có mạng.
+- Báo người thân: từ lúc hết 60 giây đếm ngược tới khi API Telegram/Zalo nhận tin: không quá 15 giây khi màn hình khoá và có mạng.
 
 ## Trang store
 
