@@ -103,6 +103,9 @@ struct AlarmScreen: View {
     }
 
     @ViewBuilder private var notices: some View {
+        if let relativeAlerts = monitor.relativeAlerts {
+            RelativeCountdownView(coordinator: relativeAlerts, ink: ink)
+        }
         if let notice = monitor.linkLostNotice {
             Label(notice, systemImage: "antenna.radiowaves.left.and.right.slash")
                 .font(Theme.body(.headline))
