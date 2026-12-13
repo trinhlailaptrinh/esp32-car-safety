@@ -30,6 +30,7 @@ final class RelativeAlertSettings {
     @ObservationIgnored private let credentials: BotCredentialsStore
     @ObservationIgnored private let now: @MainActor () -> Date
     @ObservationIgnored private let makeNotifier: (RelativeMessage.Platform, String) -> any RelativeNotifier
+    @ObservationIgnored private let requestLocation: @MainActor () -> Void
 
     private(set) var hasConsented: Bool
     private(set) var isEnabled: Bool
@@ -40,14 +41,18 @@ final class RelativeAlertSettings {
     init(defaults: UserDefaults, credentials: BotCredentialsStore = BotCredentialsStore(),
          makeNotifier: @escaping (RelativeMessage.Platform, String) -> any RelativeNotifier = {
              RelativeAlertSettings.liveNotifier($0, token: $1) },
-         now: @escaping @MainActor () -> Date = { Date() }) {
+         now: @escaping @MainActor () -> Date = { Date() },
+         requestLocation: @escaping @MainActor () -> Void = {}) {
         self.defaults = defaults
+        self.requestLocation = requestLocation
         self.credentials = credentials
         self.makeNotifier = makeNotifier
         self.now = now
         hasConsented = defaults.bool(forKey: Self.consentKey)
         isEnabled = defaults.bool(forKey: ParkingLocator.enabledKey)
         confirmations = (defaults.dictionary(forKey: Self.confirmationsKey) as? [String: Double]) ?? [:]
+        // Người đã bật từ trước mà chưa từng được hỏi quyền vị trí
+        if isEnabled { requestLocation() }
     }
 
     // MARK: - Đồng ý và bật
@@ -63,6 +68,7 @@ final class RelativeAlertSettings {
         if on && !hasConsented { return false }
         isEnabled = on
         defaults.set(on, forKey: ParkingLocator.enabledKey)
+        if on { requestLocation() }
         return true
     }
 

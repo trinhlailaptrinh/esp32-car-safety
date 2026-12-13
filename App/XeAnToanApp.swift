@@ -39,7 +39,8 @@ struct XeAnToanApp: App {
             makeNotifier: { platform, token in
                 simulated ? MockRelativeNotifier(platform: platform)
                     : RelativeAlertSettings.liveNotifier(platform, token: token)
-            }))
+            },
+            requestLocation: { if !simulated { parking.requestPermission() } }))
         _onboarding = State(initialValue: OnboardingFlow(
             monitor: monitor, contacts: contacts, permissions: SystemPermissions(), defaults: defaults,
             skip: DeviceLinkFactory.wantsSimulation(arguments: info.arguments, environment: info.environment)))

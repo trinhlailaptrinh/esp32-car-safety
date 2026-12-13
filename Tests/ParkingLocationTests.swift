@@ -7,6 +7,9 @@ final class FakeLocationSource: LocationSource {
     var point: GeoPoint?
     var hangs = false
     private(set) var background: [Bool] = []
+    private(set) var permissionRequests = 0
+
+    func requestPermission() { permissionRequests += 1 }
 
     func currentLocation() async -> GeoPoint? {
         if hangs { try? await Task.sleep(for: .seconds(3600)); return nil }
@@ -40,6 +43,13 @@ final class ParkingLocationTests: XCTestCase {
                            if await source.hangs { return }
                            try? await Task.sleep(for: .seconds(3600))
                        })
+    }
+
+    func testRequestPermissionReachesLocationSource() {
+        let locator = makeLocator()
+        XCTAssertEqual(source.permissionRequests, 0)
+        locator.requestPermission()
+        XCTAssertEqual(source.permissionRequests, 1)
     }
 
     func testRecordsParkingWhenEnabledAndInCar() async {

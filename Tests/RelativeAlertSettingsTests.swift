@@ -21,6 +21,36 @@ final class RelativeAlertSettingsTests: XCTestCase {
         RelativeAlertSettings(defaults: defaults, credentials: BotCredentialsStore(store: secrets), now: { self.date })
     }
 
+    // MARK: - Quyền vị trí
+
+    func testEnablingAsksForLocationPermission() {
+        var asks = 0
+        let s = RelativeAlertSettings(defaults: defaults, credentials: BotCredentialsStore(store: secrets),
+                                      requestLocation: { asks += 1 })
+        XCTAssertFalse(s.setEnabled(true), "chưa đồng ý thì không bật")
+        XCTAssertEqual(asks, 0)
+        s.consent()
+        XCTAssertTrue(s.setEnabled(true))
+        XCTAssertEqual(asks, 1)
+        s.setEnabled(false)
+        XCTAssertEqual(asks, 1, "tắt thì không xin quyền")
+    }
+
+    func testOpeningAppWithFeatureOnAsksForLocationPermission() {
+        defaults.set(true, forKey: RelativeAlertSettings.consentKey)
+        defaults.set(true, forKey: ParkingLocator.enabledKey)
+        var asks = 0
+        _ = RelativeAlertSettings(defaults: defaults, credentials: BotCredentialsStore(store: secrets),
+                                  requestLocation: { asks += 1 })
+        XCTAssertEqual(asks, 1)
+
+        defaults.set(false, forKey: ParkingLocator.enabledKey)
+        var asksOff = 0
+        _ = RelativeAlertSettings(defaults: defaults, credentials: BotCredentialsStore(store: secrets),
+                                  requestLocation: { asksOff += 1 })
+        XCTAssertEqual(asksOff, 0, "tính năng tắt thì không xin")
+    }
+
     private func link(_ platform: RelativeMessage.Platform = .telegram) {
         BotCredentialsStore(store: secrets).saveChatID("42", for: platform, relative: relative)
         BotCredentialsStore(store: secrets).saveToken("tok", for: platform)

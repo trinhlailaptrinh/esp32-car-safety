@@ -11,6 +11,8 @@ protocol LocationSource: AnyObject, Sendable {
     func currentLocation() async -> GeoPoint?
     /// Giữ app chạy nền khi đang nối thiết bị, chỉ cần quyền "Khi dùng app".
     func setBackgroundTracking(_ on: Bool)
+    /// Xin quyền "Khi dùng app" nếu chưa hỏi lần nào.
+    func requestPermission()
 }
 
 /// Vị trí đỗ xe đã ghi, kèm giờ ghi.
@@ -72,6 +74,9 @@ final class ParkingLocator {
     }
 
     var parked: ParkedLocation? { store.latest }
+
+    /// Gọi khi bật Báo người thân (và lúc mở app nếu đang bật): thiếu quyền thì tin báo không có vị trí.
+    func requestPermission() { source.requestPermission() }
 
     /// Đang nối thiết bị thì cho app chạy nền để còn lấy vị trí khi báo động tới.
     func linkChanged(connected: Bool) {
