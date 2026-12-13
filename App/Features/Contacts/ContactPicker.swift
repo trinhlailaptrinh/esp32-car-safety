@@ -15,12 +15,8 @@ struct ContactPicker: UIViewControllerRepresentable {
     func updateUIViewController(_ host: UIViewController, context: Context) {
         context.coordinator.parent = self
         guard isPresented, host.presentedViewController == nil else { return }
-        let picker = CNContactPickerViewController()
+        let picker = ContactPickerConfig.makePicker()
         picker.delegate = context.coordinator
-        picker.displayedPropertyKeys = [CNContactPhoneNumbersKey]
-        picker.predicateForEnablingContact = NSPredicate(format: "phoneNumbers.@count > 0")
-        // Một số thì chọn luôn, nhiều số thì mở thẻ để chọn số
-        picker.predicateForSelectionOfContact = NSPredicate(format: "phoneNumbers.@count == 1")
         host.present(picker, animated: true)
     }
 
@@ -32,7 +28,7 @@ struct ContactPicker: UIViewControllerRepresentable {
         }
 
         func contactPicker(_ picker: CNContactPickerViewController, didSelect contact: CNContact) {
-            finish(contact, phone: contact.phoneNumbers.first?.value.stringValue)
+            finish(contact, phone: nil)
         }
 
         func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
@@ -41,8 +37,8 @@ struct ContactPicker: UIViewControllerRepresentable {
 
         private func finish(_ contact: CNContact, phone: String?) {
             parent?.isPresented = false
-            guard let phone else { return }
-            parent?.onPick(Self.name(of: contact), phone)
+            // Người không có số vẫn chọn được, onPick nhận chuỗi rỗng và hiện lời giải thích
+            parent?.onPick(Self.name(of: contact), ContactPickerConfig.pickedPhone(contact, chosen: phone))
         }
 
         private static func name(of contact: CNContact) -> String {
